@@ -70,7 +70,8 @@ int main(int argc, char* argv[]) {
     std::cout << "File containing the capacity, weights, and values are: "
               << prefix << "_c.txt, " << prefix << "_w.txt, and " << prefix << "_v.txt\n\n";
     if (!loaded) {
-        std::cerr << "Unable to load input files from data/.\n";
+        std::cerr << "Unable to load " << prefix
+                  << "_{c,w,v}.txt from data/ or the current directory.\n";
         return 1;
     }
 
