@@ -9,6 +9,7 @@ struct KnapsackInput {
     std::vector<int> weights;
     std::vector<int> values;
     std::string prefix;
+    std::string sourceDirectory;  // where the files were found: "data/" or "./"
 
     bool load(const std::string& inputPrefix);
     std::size_t itemCount() const;

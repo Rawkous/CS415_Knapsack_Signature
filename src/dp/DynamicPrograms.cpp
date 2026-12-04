@@ -11,6 +11,7 @@ Result memoryFunctionDynamicProgramming(const KnapsackInput&) {
 }
 
 Result hashedMemoryFunctionDynamicProgramming(const KnapsackInput&) {
-    // TODO: Implement 1c.
+    // TODO: Implement 1c. Use HashTable::find (one chain walk) for
+    // "get F(i, j) if present", and insert only on a miss.
     return {};
 }
