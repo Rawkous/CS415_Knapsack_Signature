@@ -70,7 +70,7 @@ void MergeSort::merge(const std::vector<HeapItem>& B, const std::vector<HeapItem
         } else {
             A[k] = C[j];
             ++j;
-    }
+        }
         ++k;
     }
     // Copy any remaining elements from either B or C
