@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "dp/DynamicPrograms.h"
+#include "dp/HashTable.h"
 
 using namespace std;
 
@@ -95,10 +96,53 @@ Result MFKnapsack(const KnapsackInput& input) {
     return result;
 }
 
+static int hashedMFKnapsack(const KnapsackInput& input, int i, int j, HashTable& memo) {
+    if (i == 0 || j == 0) return 0;
+
+    int value;
+    if (memo.find(i, j, value)) return value;
+
+    const int weight = input.w(i);
+    value = hashedMFKnapsack(input, i - 1, j, memo);
+    if (j >= weight) {
+        const int take = input.v(i) + hashedMFKnapsack(input, i - 1, j - weight, memo);
+        value = std::max(value, take);
+    }
+    memo.insert(i, j, value);
+    return value;
+}
+
+Result hashedMemoryFunctionDynamicProgramming(
+    const KnapsackInput& input, HashFunction hash, int k) {
+    const int n = input.n();
+    const int W = input.W();
+    if (n == 0 || W == 0) return {};
+
+    const HashContext context{n, W, k};
+    HashTable memo(hash, context);
+    Result result;
+    result.value = hashedMFKnapsack(input, n, W, memo);
+
+    int j = W;
+    for (int i = n; i > 0 && j > 0; --i) {
+        const int current = hashedMFKnapsack(input, i, j, memo);
+        const int skip = hashedMFKnapsack(input, i - 1, j, memo);
+        if (current > skip) {
+            result.subset.push_back(i);
+            j -= input.w(i);
+        }
+    }
+    std::reverse(result.subset.begin(), result.subset.end());
+    // Includes chain lookups during both the solve and subset recovery.
+    result.basicOps = memo.comparisons();
+    result.spaceTaken = memo.entryCount();
+    return result;
+}
+
 Result hashedMemoryFunctionDynamicProgramming(const KnapsackInput& input) {
-    // From input: n = input.n(), W = input.W(), w(i) = input.w(i), v(i) = input.v(i)
-    // (items are 1..n).
-    // TODO: Implement 1c. Use HashTable::find (one chain walk) for
-    // "get F(i, j) if present", and insert only on a miss.
-    return {};
+    // The tested limit for p08 is about 2.6% of its n * W states.
+    const long long maxBuckets = 4000037;
+    const long long states = 1LL * input.n() * input.W();
+    const int k = static_cast<int>(std::min(states, maxBuckets));
+    return hashedMemoryFunctionDynamicProgramming(input, vanillaHash, k);
 }
