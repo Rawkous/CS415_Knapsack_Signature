@@ -7,8 +7,45 @@
 Result traditionalDynamicProgramming(const KnapsackInput& input) {
     // From input: n = input.n(), W = input.W(), w(i) = input.w(i), v(i) = input.v(i)
     // (items are 1..n).
-    // TODO: Implement 1a.
-    return {};
+    const int n = static_cast<int>(input.itemCount());
+    const int W = input.capacity;
+    const std::size_t cols = static_cast<std::size_t>(W) + 1;
+    std::vector<int> table(static_cast<std::size_t>(n + 1) * cols, 0);
+
+    Result result;
+    for (int i = 1; i <= n; ++i) {
+        const std::size_t row = static_cast<std::size_t>(i) * cols;
+        const std::size_t previousRow = row - cols;
+        const int weight = input.weights[static_cast<std::size_t>(i - 1)];
+        const int value = input.values[static_cast<std::size_t>(i - 1)];
+
+        for (int j = 1; j <= W; ++j) {
+            ++result.basicOps;
+            if (j < weight) {
+                table[row + static_cast<std::size_t>(j)] =
+                    table[previousRow + static_cast<std::size_t>(j)];
+            } else {
+                table[row + static_cast<std::size_t>(j)] = std::max(
+                    table[previousRow + static_cast<std::size_t>(j)],
+                    value + table[previousRow + static_cast<std::size_t>(j - weight)]);
+            }
+        }
+    }
+
+    result.value = table[static_cast<std::size_t>(n) * cols + static_cast<std::size_t>(W)];
+    int j = W;
+    for (int i = n; i >= 1; --i) {
+        ++result.basicOps;
+        const std::size_t row = static_cast<std::size_t>(i) * cols;
+        const std::size_t previousRow = row - cols;
+        if (table[row + static_cast<std::size_t>(j)] >
+            table[previousRow + static_cast<std::size_t>(j)]) {
+            result.subset.push_back(i);
+            j -= input.weights[static_cast<std::size_t>(i - 1)];
+        }
+    }
+    std::reverse(result.subset.begin(), result.subset.end());
+    return result;
 }
 /*
 // F is the (n+1) x (W+1) table stored as one flat vector:
