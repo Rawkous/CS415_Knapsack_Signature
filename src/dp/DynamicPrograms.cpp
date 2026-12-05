@@ -11,21 +11,21 @@ Result traditionalDynamicProgramming(const KnapsackInput& input) {
     return {};
 }
 /*
-// Table is the (n+1) x (W+1) table stored as one flat vector:
+// F is the (n+1) x (W+1) table stored as one flat vector:
 // cell (i, j) lives at F[i * (W + 1) + j].*/
-static int MFKnapsackHelper(const KnapsackInput& input, int i, int j, std::vector<std::vector<int>>& Table, std::size_t& basicOps) {
+static int MFKnapsackHelper(const KnapsackInput& input, int i, int j, std::vector<std::vector<int>>& F, std::size_t& basicOps) {
     
     const std::size_t cols = static_cast<std::size_t>(input.W()) + 1;
         const std::size_t cell = i * cols + j;
     
         if (F[cell] < 0) {                      // not computed yet
-            ++ops;                              // one basic op per computed cell
+            ++basicOps;                              // one basic op per computed cell
             int value;
             if (j < input.w(i)) {
-                value = MF(i - 1, j, input, F, ops);
+                value = MF(i - 1, j, input, F, basicOps);
             } else {
                 value = std::max(MF(i - 1, j, input, F, ops),
-                                 input.v(i) + MF(i - 1, j - input.w(i), input, F, ops));
+                                 input.v(i) + MF(i - 1, j - input.w(i), input, F, basicOps));
             }
             F[cell] = value;
         }
