@@ -39,7 +39,7 @@ void printResult(const std::string& label, const Result& result, bool printSpace
 
 int runTasks(const KnapsackInput& input) {
     const Result traditional = traditionalDynamicProgramming(input);
-    const Result memoryFunction = memoryFunctionDynamicProgramming(input);
+    const Result memoryFunction = MFKnapsack(input);
     const Result hashedMemoryFunction = hashedMemoryFunctionDynamicProgramming(input);
     const Result sortGreedy = sortBasedGreedy(input);
     const Result heapGreedy = heapBasedGreedy(input);

@@ -5,7 +5,7 @@
 #include "common/Result.h"
 
 Result traditionalDynamicProgramming(const KnapsackInput& input);
-Result memoryFunctionDynamicProgramming(const KnapsackInput& input);
+Result MFKnapsack(const KnapsackInput& input);
 Result hashedMemoryFunctionDynamicProgramming(const KnapsackInput& input);
 
-#endif
+#endif  // DYNAMIC_PROGRAMS_H
