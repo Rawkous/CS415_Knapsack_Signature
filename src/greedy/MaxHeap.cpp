@@ -36,13 +36,10 @@ void MaxHeap::siftDown(std::size_t k) {
     while (!heap && 2 * k <= n_) {
         std::size_t j = 2 * k;
         if (j < n_) { // there are two children
-            ++basicOps_;
             if (lessThan(Heap_[j], Heap_[j + 1])) {
-                ++basicOps_;
                 j = j + 1;
             }
         }
-        ++basicOps_;
         if (!lessThan(v, Heap_[j])) {
             heap = true;
         } else {
@@ -50,6 +47,7 @@ void MaxHeap::siftDown(std::size_t k) {
             k = j;
         }
     }
+    Heap_[k] = v;
 }
 
 
