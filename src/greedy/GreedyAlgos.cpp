@@ -69,8 +69,6 @@ Result sortBasedGreedy(const KnapsackInput& input) {
     return result;
 }
 
-
-
 /*
 n ← input.n()
 W ← input.W()

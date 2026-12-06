@@ -68,3 +68,6 @@ Testing/
 
 # Project binary
 /p3
+
+# Signature task database (rebuilt by signature/wine_pipeline.py)
+/signature/wine.sqlite
