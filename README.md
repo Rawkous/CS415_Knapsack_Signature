@@ -67,3 +67,36 @@ Real figures: California bottle prices (WineEnthusiast Wine Reviews), straight-l
 delivery distances (WineLedger), packed case weight (about 16 kg still, 21 kg
 sparkling) and truck payloads. Assumed: order sizes, a 2/3 wholesale share of
 retail price, and $2.50 per km round trip.
+
+## Wine logistics planner
+
+The interactive signature workflow is independent of the graded executable:
+
+```sh
+make
+./p3
+```
+
+The local webpage uses the same signature evaluator and solver evidence:
+
+```sh
+python3 signature/wine_web.py
+```
+
+Before the first web run, create the SQL cache if it is not already present. For the offline presentation fixture, use:
+
+```sh
+python3 signature/wine_pipeline.py demo
+```
+
+The network-backed `all` pipeline remains available when API access is working.
+
+Open `http://127.0.0.1:8000`. The page is a fixed, lightweight calculation visualizer: it uses the read-only SQL cache, runs the four configured truck/weight scenarios, shows the best generated plan and textual route calculations, compares value/basic operations/reported space, and can export the best eligible manifest. It has no personal route editor or map. Use `python3 signature/wine_web.py --check` to run the same benchmark without starting the server. Stop the local server with Ctrl+C.
+
+With no argument, `./p3` prints `Entering wine logistics signature functionality.` and enters the wine planner. Project functionality accepts a case number/prefix and invokes the existing solver; the prior direct form, `./p3 1`, remains supported. Within the signature menu, choose Monday for the committed `p20`/`p21` comparison, or choose the box-versus-semi comparison. When `signature/wine.sqlite` exists, the planner asks whether to use it or the offline six-order demonstration. Results are written to `output/wine_monday_plans.json` or `output/wine_plans.json`; charts and chart-ready CSV files are written under `graphs/`; an eligible dispatch selection is written to `output/wine_manifest.json`.
+
+The terminal truck comparison still evaluates solver results with the shared route evaluator. The webpage is intentionally narrower: the solver chooses between box truck and semi for the current parameters, and the browser displays generated-plan routes without a personal draft route. Truck plans rank by estimated revenue after the route's fuel and driver costs; Monday retains its delivery-adjusted value basis.
+
+Truck and trip assumptions are in `signature/truck_profiles.json`. The default comparison uses 120 round-trip miles and $4/gallon diesel. The planner uses only Python's standard library, including a dependency-free PNG exporter. End-of-input and Ctrl+C return cleanly to the shell.
+
+The planner is AI-assisted integration work around the student's existing solver: input adaptation, terminal presentation, logistics cost modeling, validation, JSON manifests, and chart exports. The student should disclose that integration in the signature presentation according to the course AI policy.

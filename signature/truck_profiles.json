@@ -1,0 +1,18 @@
+{
+  "profiles": {
+    "box": {"name": "Box truck", "case_limit": 280, "payload_limit_kg": 4536, "fuel_type": "Diesel", "mpg": 8, "driver_usd_per_mile": 0.75},
+    "semi": {"name": "Semi", "case_limit": 600, "payload_limit_kg": 10000, "fuel_type": "Diesel", "mpg": 6, "driver_usd_per_mile": 0.90}
+  },
+  "default_round_trip_miles": 120,
+  "fuel_price_usd_per_gallon": 4.0,
+  "routing": {
+    "winery_id": "W",
+    "stop_ids": ["A", "B", "C"],
+    "distance_miles": {
+      "W": {"W": 0, "A": 10, "B": 11, "C": 18},
+      "A": {"W": 10, "A": 0, "B": 19, "C": 11},
+      "B": {"W": 11, "A": 19, "B": 0, "C": 12},
+      "C": {"W": 18, "A": 11, "B": 12, "C": 0}
+    }
+  }
+}

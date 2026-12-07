@@ -18,6 +18,7 @@ Assumptions: order sizes, wholesale share of retail (2/3), delivery cost ($2.50 
 Only the Python standard library is used. ./p3 never touches the network or the database.
 """
 import argparse
+import csv
 import json
 import random
 import sqlite3
@@ -180,14 +181,47 @@ def export():
               f"{demand} {unit} ordered")
 
 
+def make_demo_database():
+    """Create a local SQL-backed demo without network access.
+
+    This keeps the web application SQL-only while making the committed six-order
+    presentation fixture usable on machines that cannot reach the price API.
+    """
+    conn = connect()
+    conn.execute("DELETE FROM orders")
+    conn.execute("DELETE FROM wines")
+    demo_path = ROOT / "signature" / "wine_demo.csv"
+    rows = list(csv.DictReader(demo_path.open(newline="", encoding="utf-8")))
+    wines = []
+    orders = []
+    for index, row in enumerate(rows, 1):
+        wine_id = 900000 + index
+        cases = int(row["cases"])
+        value = int(row["value_usd"])
+        price = value / (cases * 12 * WHOLESALE_SHARE)
+        wines.append((wine_id, f"Demo wine {index}", price, 0))
+        orders.append(("monday", index, wine_id, cases, int(row["packed_kg"]),
+                       0.0, value))
+    conn.executemany(
+        "INSERT INTO wines (id, variety, price, points) VALUES (?, ?, ?, ?)", wines
+    )
+    conn.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)", orders)
+    conn.commit()
+    conn.close()
+    print(f"demo SQL: {DB_PATH} ({len(orders)} Monday orders)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("step", choices=["fetch", "orders", "export", "all"])
+    parser.add_argument("step", choices=["fetch", "orders", "export", "demo", "all"])
     parser.add_argument("--pages", type=int, default=30, help="API pages of 100 wines to fetch")
     parser.add_argument("--refresh", action="store_true", help="fetch wines again")
     parser.add_argument("--seed", type=int, default=415, help="random seed for orders")
     args = parser.parse_args()
 
+    if args.step == "demo":
+        make_demo_database()
+        return
     if args.step in ("fetch", "all"):
         fetch(args.pages, args.refresh)
     if args.step in ("orders", "all"):

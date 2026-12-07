@@ -1,0 +1,7 @@
+order_id,cases,packed_kg,value_usd,stop_id,destination
+demo-01,120,1920,10000,A,
+demo-02,100,2100,8800,A,
+demo-03,80,1280,7300,B,
+demo-04,70,1470,6300,C,
+demo-05,65,1040,5000,B,
+demo-06,55,880,4300,C,

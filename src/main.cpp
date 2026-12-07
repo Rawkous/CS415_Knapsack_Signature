@@ -55,15 +55,9 @@ int runTasks(const KnapsackInput& input) {
     printResult("(2b) Heap-based Greedy Approach", heapGreedy);
     return 0;
 }
-}
 
-int main(int argc, char* argv[]) {
-    if (argc != 2) {
-        std::cerr << "Usage: " << argv[0] << " <problem number or prefix>\n";
-        return 1;
-    }
-
-    const std::string prefix = normalizePrefix(argv[1]);
+int runProjectCase(const std::string& argument) {
+    const std::string prefix = normalizePrefix(argument);
     KnapsackInput input;
     const bool loaded = input.load(prefix);
 
@@ -78,4 +72,24 @@ int main(int argc, char* argv[]) {
     std::cout << "Knapsack capacity = " << input.capacity
               << ". Total number of items = " << input.itemCount() << "\n\n";
     return runTasks(input);
+}
+
+int runSignaturePlanner() {
+    std::cout << "Entering wine logistics signature functionality.\n";
+    // The terminal planner remains standard-library Python so it can evolve
+    // independently of the graded C++ algorithms.
+    const int status = std::system("python3 signature/wine_planner.py --signature");
+    if (status != 0) {
+        std::cerr << "Unable to launch the signature planner. Run manually with: "
+                  << "python3 signature/wine_planner.py --signature\n";
+    }
+    return status;
+}
+}
+
+int main(int argc, char* argv[]) {
+    if (argc == 1) return runSignaturePlanner();
+    if (argc == 2) return runProjectCase(argv[1]);
+    std::cerr << "Usage: " << argv[0] << " [problem number or prefix]\n";
+    return 1;
 }
