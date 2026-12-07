@@ -103,28 +103,49 @@ def api_page(offset):
             time.sleep(2 * (attempt + 1))
 
 
+def api_wines(pages):
+    """(wine rows, wines available): California wines sampled evenly from the API.
+
+    Each wine row is (id, variety, price, points). Nothing is stored here, so the
+    database step and the live API data source share the same fetch.
+    """
+    total = api_page(0)["num_rows_total"]
+    step = max(PAGE_SIZE, total // pages)
+    wines = []
+    for offset in range(0, total, step)[:pages]:
+        rows = [r["row"] for r in api_page(offset)["rows"]]
+        wines += [(r["index"], r["variety"], r["price"], r["points"]) for r in rows]
+    return wines, total
+
+
+def ledger_distances():
+    """(region code, km) rows from WineLedger's geo cache, or [] when it is not installed."""
+    if not GEO_CACHE.exists():
+        return []
+    geo = sqlite3.connect(f"file:{GEO_CACHE}?mode=ro", uri=True)
+    try:
+        payloads = [json.loads(p) for (p,) in geo.execute("SELECT payload FROM geo_cache")]
+    finally:
+        geo.close()
+    return [(p.get("region_code"), p["route_km"]) for p in payloads if p.get("route_km")]
+
+
 def fetch(pages, refresh):
     conn = connect()
     if not refresh and conn.execute("SELECT COUNT(*) FROM wines").fetchone()[0]:
         print("wines: already fetched (use --refresh to fetch again)")
     else:
         conn.execute("DELETE FROM wines")
-        total = api_page(0)["num_rows_total"]
-        step = max(PAGE_SIZE, total // pages)
-        for offset in range(0, total, step)[:pages]:
-            rows = [r["row"] for r in api_page(offset)["rows"]]
-            conn.executemany(
-                "INSERT OR REPLACE INTO wines (id, variety, price, points) VALUES (?, ?, ?, ?)",
-                [(r["index"], r["variety"], r["price"], r["points"]) for r in rows])
+        wines, total = api_wines(pages)
+        conn.executemany(
+            "INSERT OR REPLACE INTO wines (id, variety, price, points) VALUES (?, ?, ?, ?)", wines)
         conn.commit()
         count = conn.execute("SELECT COUNT(*) FROM wines").fetchone()[0]
         print(f"wines: {count} California wines from {pages} API pages ({total} available)")
 
     conn.execute("DELETE FROM distances")
-    if GEO_CACHE.exists():
-        geo = sqlite3.connect(f"file:{GEO_CACHE}?mode=ro", uri=True)
-        payloads = [json.loads(p) for (p,) in geo.execute("SELECT payload FROM geo_cache")]
-        rows = [(p.get("region_code"), p["route_km"]) for p in payloads if p.get("route_km")]
+    rows = ledger_distances()
+    if rows:
         conn.executemany("INSERT INTO distances (region_code, route_km) VALUES (?, ?)", rows)
         print(f"distances: {len(rows)} route_km values from {GEO_CACHE}")
     else:
@@ -132,34 +153,46 @@ def fetch(pages, refresh):
     conn.commit()
 
 
-def make_orders(seed):
-    conn = connect()
-    wines = conn.execute("SELECT id, variety, price FROM wines ORDER BY id").fetchall()
-    if not wines:
-        sys.exit("No wines in the database. Run the fetch step first.")
-    kms = [k for (k,) in conn.execute("SELECT route_km FROM distances ORDER BY id")] or [FALLBACK_KM]
-    rng = random.Random(seed)
+def generate_orders(wines, kms, seed):
+    """Pending orders for every orders group, as {group: [order row, ...]}.
 
-    conn.execute("DELETE FROM orders")
-    done = set()
+    wines are (id, variety, price) rows and kms the delivery distances to draw from.
+    Each order row is (item, wine_id, cases, kg, km, value). The same wines, distances
+    and seed always give the same orders, whichever data source asks for them.
+    """
+    kms = list(kms) or [FALLBACK_KM]
+    rng = random.Random(seed)
+    groups = {}
     for _, _, grp, n, _, _, (sizes, weights) in SCENARIOS:
-        if grp in done:
+        if grp in groups:
             continue
-        done.add(grp)
-        item = 0
-        while item < n:
+        orders = groups[grp] = []
+        while len(orders) < n:
             wine_id, variety, price = rng.choice(wines)
             cases = rng.choices(sizes, weights)[0]
             km = rng.choice(kms)
             value = round(cases * 12 * price * WHOLESALE_SHARE - 2 * km * COST_PER_KM)
             if value <= 0:
                 continue  # an order that loses money is never worth carrying
-            item += 1
             kind = "sparkling" if "Sparkling" in variety or "Champagne" in variety else "still"
-            conn.execute("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (grp, item, wine_id, cases, cases * KG_PER_CASE[kind], km, value))
+            orders.append((len(orders) + 1, wine_id, cases, cases * KG_PER_CASE[kind], km, value))
+    return groups
+
+
+def make_orders(seed):
+    conn = connect()
+    wines = conn.execute("SELECT id, variety, price FROM wines ORDER BY id").fetchall()
+    if not wines:
+        sys.exit("No wines in the database. Run the fetch step first.")
+    kms = [k for (k,) in conn.execute("SELECT route_km FROM distances ORDER BY id")]
+    groups = generate_orders(wines, kms, seed)
+
+    conn.execute("DELETE FROM orders")
+    for grp, orders in groups.items():
+        conn.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         [(grp, *order) for order in orders])
     conn.commit()
-    print(f"orders: {len(done)} order groups generated (seed {seed})")
+    print(f"orders: {len(groups)} order groups generated (seed {seed})")
 
 
 def export():

@@ -27,5 +27,19 @@ std::size_t bitConcatenationHash(int i, int j, const HashContext& context) {
     return key % context.k;
 }
 
-// TODO: signature-task hash.
-std::size_t projectHash(int, int, const HashContext&) { return 0; }
+// Signature-task hash: multiplicative (Fibonacci) hashing.
+//
+// Wine orders are whole cases, so the capacities j the memory function visits
+// sit on a regular grid, and the two hashes above keep that pattern when they
+// take the cell number mod k. Here the cell number is first multiplied by
+// 2^64 / golden ratio, which spreads nearby and evenly spaced cells across the
+// whole 64-bit range; the high bits are then reduced mod k.
+std::size_t projectHash(int i, int j, const HashContext& context) {
+    if (context.k <= 0) return 0;
+
+    // Same unique cell number as vanillaHash: row-major position of (i, j).
+    const unsigned long long key =
+        static_cast<unsigned long long>(i - 1) * static_cast<unsigned long long>(context.W) + j;
+    const unsigned long long mixed = key * 11400714819323198485ULL;
+    return (mixed >> 24) % context.k;
+}

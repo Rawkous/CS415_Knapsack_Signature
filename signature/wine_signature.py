@@ -6,26 +6,33 @@ orders are items, the truck's payload is the capacity. For every case this runs 
 collects value, basic operations and memory for 1a, 1b, 1c, 2a and 2b, and ranks the
 methods: optimal value first, then fewest basic operations, then least memory.
 
-    python3 signature/wine_signature.py           menu (./p3 with no argument opens it too)
-    python3 signature/wine_signature.py --report  print every case, write output/ and graphs/
-    python3 signature/wine_signature.py --web     open the results page (same as wine_web.py)
+    python3 signature/wine_signature.py            menu (./p3 with no argument opens it too)
+    python3 signature/wine_signature.py --report   print every case, write output/ and graphs/
+    python3 signature/wine_signature.py --sweep    1c at several bucket counts and three hashes,
+                                                   on p08 and p21-p23 (about 3 minutes, p08 is big)
+    python3 signature/wine_signature.py --sources  solve p21 from files, SQLite and the live API
+    python3 signature/wine_signature.py --web      open the results page (same as wine_web.py)
 
-Only the committed data/pNN files and ./p3 are required. When signature/wine.sqlite exists
-and matches those files, orders are labelled with their wine variety and delivery distance.
+Add --source files|sqlite|api to --report or --web to change where the cases come from
+(see wine_sources.py). The default is the committed data/pNN files, labelled with wine
+variety and delivery distance when signature/wine.sqlite describes the same orders.
+Whatever the source, the case is handed to the unchanged ./p3 as three integer files.
 """
 import csv
 import json
 import os
 import re
-import sqlite3
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from wine_pipeline import DB_PATH, SCENARIOS
+from wine_pipeline import SCENARIOS
+from wine_sources import (ApiSource, FileSource, SourceUnavailable, SqliteSource, default_source,
+                          scenario_for, source_argument)
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
 OUTPUT = ROOT / "output"
 GRAPHS = ROOT / "graphs"
 
@@ -37,9 +44,15 @@ METHODS = {
     "2b": "Heap-based greedy",
 }
 
-
-def read_numbers(path):
-    return [int(x) for x in path.read_text().split()]
+# The hash functions ./p3 --sweep compares, in the order it prints them.
+HASHES = {
+    "vanilla": "Vanilla",
+    "bit-concat": "Bit concatenation",
+    "project": "Project (multiplicative)",
+}
+K_KINDS = {"prime": "prime k", "pow2": "power-of-two k"}
+SWEEP_COURSE_CASE = "p08"                  # the largest course case
+SWEEP_WINE_CASES = ("p21", "p22", "p23")   # the kg cases, where the table is large
 
 
 def solver():
@@ -50,47 +63,84 @@ def solver():
     sys.exit("./p3 was not found. Build it from the project folder with: make")
 
 
-def run_p3(prefix):
-    out = subprocess.run([str(solver()), prefix], cwd=ROOT, capture_output=True, text=True,
-                         timeout=120)
+def run_solver(case, *flags, timeout=120):
+    """Run the unchanged ./p3 on a case from any source and return what it printed.
+
+    The case is written as the three integer files ./p3 always reads, in a temporary
+    folder, so the solver cannot tell a file case from a database or API case.
+    """
+    with tempfile.TemporaryDirectory(prefix="wine-p3-") as folder:
+        base = Path(folder) / case.prefix
+        Path(f"{base}_c.txt").write_text(f"{case.capacity}\n")
+        Path(f"{base}_w.txt").write_text("".join(f"{w}\n" for w in case.weights))
+        Path(f"{base}_v.txt").write_text("".join(f"{v}\n" for v in case.values))
+        out = subprocess.run([str(solver()), case.prefix, *flags], cwd=folder,
+                             capture_output=True, text=True, timeout=timeout)
     if out.returncode:
-        sys.exit(f"./p3 {prefix} failed: {out.stderr.strip()}")
+        sys.exit(f"./p3 {' '.join([case.prefix, *flags])} failed: {out.stderr.strip()}")
+    return out.stdout
+
+
+def run_p3(case):
+    text = run_solver(case)
     results = {}
     for method in METHODS:
-        block = re.search(rf"\({method}\)(.*?)(?=\n\s*\n|\Z)", out.stdout, re.S)
+        block = re.search(rf"\({method}\)(.*?)(?=\n\s*\n|\Z)", text, re.S)
         if not block:
-            sys.exit(f"./p3 {prefix} printed no ({method}) results")
-        text = block.group(0)
-        subset = re.search(r"subset:\s*\{([^}]*)\}", text).group(1)
-        space = re.search(r"Space Taken:\s*(\d+)", text)
+            sys.exit(f"./p3 {case.prefix} printed no ({method}) results")
+        text_block = block.group(0)
+        subset = re.search(r"subset:\s*\{([^}]*)\}", text_block).group(1)
+        space = re.search(r"Space Taken:\s*(\d+)", text_block)
         results[method] = {
-            "value": int(re.search(r"value:\s*(-?\d+)", text).group(1)),
+            "value": int(re.search(r"value:\s*(-?\d+)", text_block).group(1)),
             "subset": [int(x) for x in re.findall(r"\d+", subset)],
-            "ops": int(re.search(r"Basic Ops:\s*(\d+)", text).group(1)),
+            "ops": int(re.search(r"Basic Ops:\s*(\d+)", text_block).group(1)),
             "space": int(space.group(1)) if space else None,
         }
     return results
 
 
-def order_details(group, weights, values):
-    """Wine variety, cases and distance per order, if wine.sqlite matches the data files."""
-    if not DB_PATH.exists():
-        return None
-    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+def run_sweep(case):
+    """./p3 --sweep on one case: 1c at several bucket counts k with every hash function."""
+    text = run_solver(case, "--sweep", timeout=3600)
+
+    def number(pattern):
+        found = re.search(pattern, text)
+        if not found:
+            sys.exit(f"./p3 {case.prefix} --sweep printed no match for: {pattern}")
+        return int(found.group(1))
+
+    rows = [{"kind": kind, "hash": name, "k": int(k), "load": float(load),
+             "comparisons": int(comparisons), "bytes": int(size), "pct_table": float(pct)}
+            for kind, name, k, load, comparisons, size, pct in re.findall(
+                r"^(prime|pow2)\s+(\S+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+(\d+)\s+([\d.]+)\s*$", text, re.M)]
+    if not rows:
+        sys.exit(f"./p3 {case.prefix} --sweep printed no sweep rows")
+    return {
+        "id": case.prefix, "title": case.title, "n": case.n, "capacity": case.capacity,
+        "states": number(r"States stored by 1c = (\d+)"),
+        "table_cells": number(r"Full table \(1a, 1b\) = (\d+) cells"),
+        "table_bytes": number(r"cells = (\d+) bytes"),
+        "entry_bytes": number(r"Bytes per entry = (\d+)"),
+        "bucket_bytes": number(r"bytes per bucket = (\d+)"),
+        "rows": rows,
+    }
+
+
+def sweep_cases(cases):
+    """Sweeps for several cases at once, as {case id: sweep}. Each one is its own ./p3 process."""
+    cases = list(cases)
+    with ThreadPoolExecutor(max_workers=max(1, len(cases))) as pool:
+        return {case.prefix: sweep for case, sweep in zip(cases, pool.map(run_sweep, cases))}
+
+
+def load_cases(source=None):
+    """Every wine case from one data source."""
+    source = source or default_source()
     try:
-        rows = conn.execute(
-            "SELECT o.cases, o.kg, o.value, o.route_km, w.variety, w.price "
-            "FROM orders o JOIN wines w ON w.id = o.wine_id WHERE o.grp = ? ORDER BY o.item",
-            (group,)).fetchall()
-    except sqlite3.Error:
-        return None
-    finally:
-        conn.close()
-    if [r[2] for r in rows] != values or not (
-            [r[0] for r in rows] == weights or [r[1] for r in rows] == weights):
-        return None
-    return [{"cases": c, "kg": kg, "km": round(km, 1), "variety": variety, "price": price}
-            for c, kg, _, km, variety, price in rows]
+        return source.cases()
+    except SourceUnavailable as error:
+        sys.exit(f"Cannot load the wine cases from {source.label}: {error}")
 
 
 def memory(method, result, n, W):
@@ -102,14 +152,9 @@ def memory(method, result, n, W):
     return n, "items"
 
 
-def analyse(scenario):
-    num, title, group, _, unit, *_ = scenario
-    prefix = f"p{num:02d}"
-    weights = read_numbers(DATA / f"{prefix}_w.txt")
-    values = read_numbers(DATA / f"{prefix}_v.txt")
-    W = read_numbers(DATA / f"{prefix}_c.txt")[0]
-    n = len(weights)
-    results = run_p3(prefix)
+def analyse(case):
+    weights, values, W, n = case.weights, case.values, case.capacity, case.n
+    results = run_p3(case)
     best = results["1a"]["value"]
 
     methods = []
@@ -128,27 +173,26 @@ def analyse(scenario):
 
     winner = methods[0]
     greedy = min((m for m in methods if not m["method"].startswith("1")), key=lambda m: m["ops"])
-    details = order_details(group, weights, values)
     chosen, greedy_chosen = set(winner["subset"]), set(greedy["subset"])
     orders = []
     for i, (w, v) in enumerate(zip(weights, values), 1):
         order = {"item": i, "weight": w, "value": v, "loaded": i in chosen,
                  "greedy_loaded": i in greedy_chosen}
-        if details:
-            order.update(details[i - 1])
+        if case.details:
+            order.update(case.details[i - 1])
         orders.append(order)
 
     return {
-        "id": prefix, "title": title, "unit": unit, "capacity": W, "n": n,
+        "id": case.prefix, "title": case.title, "unit": case.unit, "capacity": W, "n": n,
         "demand": sum(weights), "optimal_value": best, "methods": methods,
         "winner": winner["method"], "greedy": greedy["method"],
         "full_table": (n + 1) * (W + 1), "orders": orders,
-        "labelled": details is not None,
+        "labelled": case.details is not None, "source": case.origin,
     }
 
 
-def analyse_all():
-    return [analyse(scenario) for scenario in SCENARIOS]
+def analyse_all(source=None):
+    return [analyse(case) for case in load_cases(source)]
 
 
 def money(x):
@@ -159,7 +203,8 @@ def print_case(case):
     unit = case["unit"]
     print(f"\n{case['id']}  {case['title']}")
     print(f"     {case['n']} orders, {case['demand']:,} {unit} ordered, truck holds "
-          f"{case['capacity']:,} {unit} ({100 * case['capacity'] / case['demand']:.0f}% of demand)\n")
+          f"{case['capacity']:,} {unit} ({100 * case['capacity'] / case['demand']:.0f}% of demand)")
+    print(f"     loaded from {case['source']}\n")
     print(f"  {'Rank':<5}{'Method':<24}{'Value':>10}{'Lost':>16}{'Basic ops':>12}  Memory")
     for m in case["methods"]:
         lost = "optimal" if m["optimal"] else f"{money(m['lost'])} ({m['lost_pct']}%)"
@@ -179,6 +224,46 @@ def print_case(case):
     print(f"  Truck: {len(loaded)} of {case['n']} orders loaded, {win['load']:,} / "
           f"{case['capacity']:,} {unit} ({100 * win['load'] / case['capacity']:.1f}% full), "
           f"{case['n'] - len(loaded)} left at the dock.")
+
+
+def sweep_lines(sweep, kind):
+    """One line per bucket count k of this kind: its load, memory and comparisons per hash."""
+    lines = {}
+    for row in sweep["rows"]:
+        if row["kind"] == kind:
+            line = lines.setdefault(row["k"], {"k": row["k"], "load": row["load"],
+                                               "pct_table": row["pct_table"]})
+            line[row["hash"]] = row["comparisons"]
+    return sorted(lines.values(), key=lambda line: -line["k"])
+
+
+def worst_ratios(sweep, kind):
+    """For each hash, its worst case against the best hash at the same k."""
+    lines = sweep_lines(sweep, kind)
+    return {name: max(line[name] / max(1, min(line[h] for h in HASHES)) for line in lines)
+            for name in HASHES}
+
+
+def print_sweep(sweep):
+    print(f"\n{sweep['id']}  1c bucket-count sweep: n = {sweep['n']}, W = {sweep['capacity']:,}")
+    print(f"     {sweep['states']:,} states stored (1b computes the same ones); "
+          f"full table {sweep['table_cells']:,} cells")
+    for kind, title in K_KINDS.items():
+        print(f"\n  {title:<16}{'k':>11}{'load':>7}" + "".join(f"{h:>13}" for h in HASHES)
+              + "   memory vs full table")
+        for line in sweep_lines(sweep, kind):
+            print(f"  {'':<16}{line['k']:>11,}{line['load']:>7.2f}"
+                  + "".join(f"{line[h]:>13,}" for h in HASHES) + f"   {line['pct_table']:.0f}%")
+        ratios = worst_ratios(sweep, kind)
+        print("  worst case against the best hash at the same k: "
+              + ", ".join(f"{name} {ratio:.1f}x" for name, ratio in ratios.items()))
+    shares = [row["pct_table"] for row in sweep["rows"]]
+    verdict = ("smaller than the full table at every k" if max(shares) < 100 else
+               "larger than the full table at every k" if min(shares) >= 100 else
+               "smaller than the full table only for the smaller k")
+    print(f"\n  Memory: {min(shares):.0f}% to {max(shares):.0f}% of the full table, {verdict} "
+          f"({sweep['entry_bytes']} bytes per stored state, {sweep['bucket_bytes']} per bucket, "
+          f"4 per table cell).")
 
 
 def write_report(cases):
@@ -210,13 +295,36 @@ def write_report(cases):
     return written + draw_charts(cases)
 
 
-def draw_charts(cases):
+def write_sweep(sweeps):
+    OUTPUT.mkdir(exist_ok=True)
+    GRAPHS.mkdir(exist_ok=True)
+    (OUTPUT / "hash_sweep.json").write_text(json.dumps(sweeps, indent=1))
+    with (GRAPHS / "hash_sweep.csv").open("w", newline="") as f:
+        out = csv.writer(f)
+        out.writerow(["case", "n", "W", "states_stored", "full_table_cells", "k_kind", "hash", "k",
+                      "load", "comparisons", "bytes", "percent_of_table_bytes"])
+        for s in sweeps:
+            for row in s["rows"]:
+                out.writerow([s["id"], s["n"], s["capacity"], s["states"], s["table_cells"],
+                              row["kind"], row["hash"], row["k"], row["load"], row["comparisons"],
+                              row["bytes"], row["pct_table"]])
+    return [OUTPUT / "hash_sweep.json", GRAPHS / "hash_sweep.csv"] + draw_sweep_chart(sweeps)
+
+
+def pyplot():
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         print("matplotlib is not installed, so only the CSV files were written for graphs/.")
+        return None
+    return plt
+
+
+def draw_charts(cases):
+    plt = pyplot()
+    if plt is None:
         return []
 
     blue, orange, grid = "#257de0", "#f47230", "#e6e6e6"
@@ -281,8 +389,52 @@ def draw_charts(cases):
     return files
 
 
-def report():
-    cases = analyse_all()
+def draw_sweep_chart(sweeps):
+    """1c k vs ops: one row per case, prime k on the left and power-of-two k on the right."""
+    plt = pyplot()
+    if plt is None:
+        return []
+
+    colors = dict(zip(HASHES, ("#257de0", "#f47230", "#2a9d5c")))
+    fig, axes = plt.subplots(len(sweeps), 2, figsize=(9, 2.7 * len(sweeps) + 0.6), squeeze=False)
+    for row, sweep in enumerate(sweeps):
+        counts = [r["comparisons"] for r in sweep["rows"]] + [sweep["states"]]
+        low, high = min(counts) / 1.6, max(counts) * 1.6
+        for col, (kind, title) in enumerate(K_KINDS.items()):
+            ax = axes[row][col]
+            lines = sweep_lines(sweep, kind)
+            for name, label in HASHES.items():
+                ax.plot([line["k"] for line in lines], [line[name] for line in lines],
+                        marker="o", markersize=3.5, linewidth=1.5, color=colors[name], label=label)
+            ax.axhline(sweep["states"], color="#888888", linestyle="--", linewidth=1,
+                       label="states stored (what 1b counts)")
+            ax.set_xscale("log")
+            ax.set_yscale("log")
+            ax.set_ylim(low, high)
+            ax.set_title(f"{sweep['id']}, {title}", loc="left", fontsize=10)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.grid(color="#e6e6e6")
+            ax.set_axisbelow(True)
+            ax.tick_params(labelsize=8)
+            if col == 0:
+                ax.set_ylabel("key comparisons", fontsize=9)
+            if row == len(sweeps) - 1:
+                ax.set_xlabel("buckets k (log scale)", fontsize=9)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    height = fig.get_figheight()
+    fig.suptitle("1c hashed DP: key comparisons against the number of buckets k", x=0.02,
+                 y=1 - 0.12 / height, ha="left", va="top", fontsize=12)
+    fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.012, 1 - 0.42 / height),
+               ncol=4, frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.75 / height))
+    path = GRAPHS / "hash_sweep.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return [path]
+
+
+def report(source=None):
+    cases = analyse_all(source)
     for case in cases:
         print_case(case)
     print("\nWrote:")
@@ -290,14 +442,76 @@ def report():
         print(f"  {path.relative_to(ROOT)}")
 
 
-def menu():
+def sweep_report(source=None):
+    """The k-sweep on the largest course case and the kg wine cases, with its CSV, JSON and graph."""
+    source = source or default_source()
+    try:
+        cases = [FileSource().read(SWEEP_COURSE_CASE, "Largest course case")]
+        cases += [source.load(scenario_for(prefix)) for prefix in SWEEP_WINE_CASES]
+    except SourceUnavailable as error:
+        sys.exit(f"Cannot load the sweep cases: {error}")
+    names = ", ".join(case.prefix for case in cases)
+    print(f"Running ./p3 --sweep on {names}. {SWEEP_COURSE_CASE} is large, so this takes "
+          "about 3 minutes ...", flush=True)
+    by_id = sweep_cases(cases)
+    sweeps = [by_id[case.prefix] for case in cases]
+    for sweep in sweeps:
+        print_sweep(sweep)
+    print("\nWrote:")
+    for path in write_sweep(sweeps):
+        print(f"  {path.relative_to(ROOT)}")
+
+
+def api_pages():
+    if "--pages" not in sys.argv:
+        return 2
+    try:
+        return max(1, int(sys.argv[sys.argv.index("--pages") + 1]))
+    except (IndexError, ValueError):
+        sys.exit("--pages needs a number, for example: --pages 30")
+
+
+def compare_sources(prefixes=("p21",), pages=2):
+    """Solve the same cases from every data source with the same ./p3 (Idea 2, part 3)."""
+    sources = [FileSource(), SqliteSource(), ApiSource(pages=pages)]
+    print("One solver, three data sources. Each case is loaded through the DataSource")
+    print("interface and handed to the same ./p3.\n")
+    print(f"  {'Case':<6}{'Source':<8}{'n':>5}{'W':>8}{'Optimal':>11}{'Greedy':>11}  Loaded from")
+    for prefix in prefixes:
+        scenario = scenario_for(prefix)
+        seen = {}
+        for source in sources:
+            try:
+                case = source.load(scenario)
+            except SourceUnavailable as error:
+                print(f"  {prefix:<6}{source.name:<8}unavailable: {error}")
+                continue
+            results = run_p3(case)
+            seen[source.name] = (case.capacity, case.weights, case.values)
+            print(f"  {prefix:<6}{source.name:<8}{case.n:>5}{case.capacity:>8,}"
+                  f"{money(results['1a']['value']):>11}{money(results['2a']['value']):>11}"
+                  f"  {case.origin}")
+        for other in ("sqlite", "api"):
+            if "files" in seen and other in seen:
+                same = seen["files"] == seen[other]
+                print(f"  {prefix}: files and {other} hold "
+                      f"{'the same orders' if same else 'different orders'}.")
+        print()
+    print(f"The API source fetched {pages} page(s) of wines live. With --pages 30 it rebuilds the")
+    print("same orders as the database; with fewer pages it is a fresh sample. ./p3 never changed.")
+
+
+def menu(source=None):
     print("Wine dispatch: which knapsack algorithm should load the truck?")
+    extra = len(SCENARIOS)
     while True:
         print()
         for index, (num, title, *_) in enumerate(SCENARIOS, 1):
             print(f"  {index}. p{num:02d}  {title}")
-        print(f"  {len(SCENARIOS) + 1}. All cases, and write output/ and graphs/")
-        print(f"  {len(SCENARIOS) + 2}. Open the results web page")
+        print(f"  {extra + 1}. All cases, and write output/ and graphs/")
+        print(f"  {extra + 2}. Open the results web page")
+        print(f"  {extra + 3}. 1c bucket-count sweep on p08 and p21-p23 (about 3 minutes)")
+        print(f"  {extra + 4}. Same case from files, SQLite and the live API")
         print("  0. Quit")
         try:
             choice = input("Choice: ").strip()
@@ -306,26 +520,40 @@ def menu():
             return
         if choice == "0":
             return
-        if choice.isdigit() and 1 <= int(choice) <= len(SCENARIOS):
-            print_case(analyse(SCENARIOS[int(choice) - 1]))
-        elif choice == str(len(SCENARIOS) + 1):
-            report()
-        elif choice == str(len(SCENARIOS) + 2):
+        if choice.isdigit() and 1 <= int(choice) <= extra:
+            source = source or default_source()
+            try:
+                print_case(analyse(source.load(SCENARIOS[int(choice) - 1])))
+            except SourceUnavailable as error:
+                print(f"Cannot load that case from {source.label}: {error}")
+        elif choice == str(extra + 1):
+            report(source)
+        elif choice == str(extra + 2):
             import wine_web
-            wine_web.serve()
+            wine_web.serve(source)
             return
+        elif choice == str(extra + 3):
+            sweep_report(source)
+        elif choice == str(extra + 4):
+            compare_sources()
         else:
             print("Please choose one of the numbers above.")
 
 
 def main():
+    source = source_argument()
     if "--report" in sys.argv:
-        report()
+        report(source)
+    elif "--sweep" in sys.argv:
+        sweep_report(source)
+    elif "--sources" in sys.argv:
+        compare_sources([f"p{s[0]:02d}" for s in SCENARIOS] if "--all" in sys.argv else ("p21",),
+                        api_pages())
     elif "--web" in sys.argv:
         import wine_web
-        wine_web.serve()
+        wine_web.serve(source)
     else:
-        menu()
+        menu(source)
 
 
 if __name__ == "__main__":

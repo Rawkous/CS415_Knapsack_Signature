@@ -30,6 +30,11 @@ public:
     std::size_t entryCount() const { return entryCount_; }
     std::size_t bucketCount() const { return bucketCount_; }
 
+    // Bytes one stored entry and one bucket occupy, for memory comparisons.
+    // Allocator bookkeeping per entry is not included.
+    static std::size_t entryBytes() { return sizeof(Node); }
+    static std::size_t bucketBytes() { return sizeof(Node*); }
+
 private:
     struct Node {
         int i;

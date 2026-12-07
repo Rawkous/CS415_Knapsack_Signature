@@ -74,6 +74,18 @@ int runProjectCase(const std::string& argument) {
     return runTasks(input);
 }
 
+// Signature experiment on one case: 1c across bucket counts and hash functions.
+int runSweepCase(const std::string& argument) {
+    const std::string prefix = normalizePrefix(argument);
+    KnapsackInput input;
+    if (!input.load(prefix)) {
+        std::cerr << "Unable to load " << prefix
+                  << "_{c,w,v}.txt from data/ or the current directory.\n";
+        return 1;
+    }
+    return runSignatureTask(input);
+}
+
 int runSignaturePlanner() {
     std::cout << "Entering wine logistics signature functionality.\n" << std::flush;
     // The terminal planner remains standard-library Python so it can evolve
@@ -90,6 +102,7 @@ int runSignaturePlanner() {
 int main(int argc, char* argv[]) {
     if (argc == 1) return runSignaturePlanner();
     if (argc == 2) return runProjectCase(argv[1]);
-    std::cerr << "Usage: " << argv[0] << " [problem number or prefix]\n";
+    if (argc == 3 && std::string(argv[2]) == "--sweep") return runSweepCase(argv[1]);
+    std::cerr << "Usage: " << argv[0] << " [problem number or prefix] [--sweep]\n";
     return 1;
 }

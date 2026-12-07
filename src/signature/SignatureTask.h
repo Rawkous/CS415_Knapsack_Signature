@@ -3,6 +3,8 @@
 
 #include "common/KnapsackInput.h"
 
-void runSignatureTask(const KnapsackInput& input);
+// Runs 1c at several bucket counts k with each hash function and prints one
+// row per run. Returns 0 when every run agrees with the reference answer.
+int runSignatureTask(const KnapsackInput& input);
 
 #endif

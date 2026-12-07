@@ -69,5 +69,8 @@ Testing/
 # Project binary
 /p3
 
+# Python bytecode from the signature scripts
+__pycache__/
+
 # Signature task database (rebuilt by signature/wine_pipeline.py)
 /signature/wine.sqlite

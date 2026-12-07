@@ -4,21 +4,25 @@
     python3 signature/wine_web.py              serve http://127.0.0.1:8000 (Ctrl+C to stop)
     python3 signature/wine_web.py --port 8765  serve on a port of your choice
     python3 signature/wine_web.py --check      run every case once and exit
+    python3 signature/wine_web.py --source sqlite   load the cases from another data source
 
 The page shows the same numbers as `wine_signature.py --report`: for each wine case the
 algorithm ranking, the truck as optimal and greedy load it, the orders where they disagree,
-and three charts across all cases. Nothing is loaded from the network: the page is one HTML
-document plus the Sonoma County pictures in signature/images/ (swap in your own photos by
-keeping the file names; without them the page still works on plain wine-coloured panels).
+the 1c bucket-count sweep (./p3 N --sweep, run when the page starts), and three charts across
+all cases. The browser loads nothing from the network: the page is one HTML document plus the
+Sonoma County pictures in signature/images/ (swap in your own photos by keeping the file
+names; without them the page still works on plain wine-coloured panels).
 If port 8000 is busy and no --port was given, the next free port is used.
 """
 import errno
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from wine_signature import analyse_all
+from wine_signature import analyse, load_cases, sweep_cases
+from wine_sources import source_argument
 
 HOST, PORT = "127.0.0.1", 8000
 PORT_TRIES = 20  # ports tried after PORT when it is busy
@@ -83,7 +87,7 @@ border-radius:4px 4px 12px 12px;padding:10px 12px 12px;transition:transform .2s,
 .tabs button[aria-selected=true] small{color:inherit;opacity:.8}
 #case.in>*{animation:rise .45s cubic-bezier(.2,.7,.2,1) both}
 #case.in>*:nth-child(2){animation-delay:.06s}#case.in>*:nth-child(3){animation-delay:.12s}
-#case.in>*:nth-child(4){animation-delay:.18s}
+#case.in>*:nth-child(4){animation-delay:.18s}#case.in>*:nth-child(5){animation-delay:.24s}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes load{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px}
@@ -142,6 +146,21 @@ transform-origin:left}
 #opsChart text{fill:var(--ink);font:12px var(--sans)}#opsChart .m{fill:var(--muted)}
 #opsChart .grid{stroke:var(--line)}
 #opsChart circle{stroke:var(--surface);stroke-width:2;fill:var(--wine)}#opsChart circle.g{fill:var(--gold)}
+.sweep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:8px 22px}
+.sweep figure{margin:0;min-width:0}
+.sweep figcaption{font-family:var(--serif);font-size:16px;margin-bottom:2px}
+.sweep svg{display:block}
+.sweep text{fill:var(--muted);font:11.5px var(--sans)}
+.sweep .grid{stroke:var(--line)}
+.sweep .ref{stroke:var(--muted);stroke-dasharray:5 4}
+.sweep path{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.sweep .w{stroke:var(--wine)}.sweep .o{stroke:var(--gold)}.sweep .v{stroke:var(--vine)}
+.sweep .pt{stroke:var(--surface);stroke-width:1.5}
+.sweep .pt.w{fill:var(--wine)}.sweep .pt.o{fill:var(--gold)}.sweep .pt.v{fill:var(--vine)}
+.sw.v{background:var(--vine)}
+.sw.r{height:0;border-top:2px dashed var(--muted);border-radius:0;vertical-align:4px}
+.facts{margin:12px 0 0;padding-left:18px;font-size:14px;max-width:92ch}
+.facts li{margin:4px 0}
 .notes{margin:0;padding-left:18px;color:var(--muted);font-size:14px;max-width:86ch}
 .notes li{margin:4px 0}.notes b{color:var(--ink);font-weight:600}
 .foot{font-size:13px;margin:10px 0 0}
@@ -168,6 +187,7 @@ basic operations, then least memory</b>.</p>
 <section class="panel"><h2>On the truck</h2><div id="truck"></div></section>
 <section class="panel"><h2>Algorithm ranking</h2><div id="ranking"></div></section>
 <section class="panel"><h2>Where greedy and optimal disagree</h2><div id="diff"></div></section>
+<section class="panel" id="sweepPanel"><h2>Hashed DP (1c): how small can the hash table get?</h2><div id="sweep"></div></section>
 </div>
 
 <div class="band grapes"><div><h2>Across all five cases</h2>
@@ -194,7 +214,9 @@ sizes are simulated, wholesale is taken as two thirds of retail, and delivery co
 </div>
 <div class="band road"><div><h2>Where the numbers come from</h2>
 <p>Bottle prices from WineEnthusiast reviews (Hugging Face API), delivery distances from WineLedger, case weights
-and truck payloads from industry figures. Every result is <code>./p3</code> run on data/p20&ndash;p24.</p></div></div>
+and truck payloads from industry figures. Every result is the same <code>./p3</code>, whichever source the
+case is loaded from.</p></div></div>
+<p class="foot" id="origin"></p>
 <p class="foot">The three landscape images are AI-generated illustrations of Sonoma County wine country, not
 photographs of a real place.</p>
 </main>
@@ -293,7 +315,99 @@ function show(i, focus){
     for orders that use the leftover space. Net difference: ${usd(g.lost)}.</p>`
     : "<p>Both loaded the same orders.</p>";
 
+  sweepPanel(c);
+  $("origin").textContent = c.source ? `Case ${c.id} on this page was loaded from ${c.source}.` : "";
+
   const panel = $("case"); panel.classList.remove("in"); void panel.offsetWidth; panel.classList.add("in");
+}
+
+// 1c bucket-count sweep: key comparisons against the number of buckets k, for each hash function.
+const HASHES = [["vanilla", "Vanilla hash", "w"], ["bit-concat", "Bit-concatenation hash", "o"], ["project", "Project hash", "v"]];
+const KINDS = [["prime", "Prime bucket counts"], ["pow2", "Power-of-two bucket counts"]];
+const short = x => x >= 1e6 ? (x / 1e6).toFixed(x >= 1e7 ? 0 : 1) + "M" : x >= 1e4 ? Math.round(x / 1e3) + "k"
+  : x >= 1e3 ? (x / 1e3).toFixed(1) + "k" : String(x);
+const pct = p => (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%";
+
+function sweepLines(s, kind){
+  const lines = new Map();
+  s.rows.filter(r => r.kind === kind).forEach(r => {
+    if (!lines.has(r.k)) lines.set(r.k, {k:r.k, load:r.load, pct:r.pct_table});
+    lines.get(r.k)[r.hash] = r.comparisons;
+  });
+  return [...lines.values()].sort((a, b) => a.k - b.k);
+}
+
+// Each hash's worst count against the best hash at the same k.
+function worst(s, kind){
+  const out = {};
+  sweepLines(s, kind).forEach(l => {
+    const best = Math.max(1, Math.min(...HASHES.map(h => l[h[0]])));
+    HASHES.forEach(h => { out[h[0]] = Math.max(out[h[0]] || 1, l[h[0]] / best); });
+  });
+  return out;
+}
+
+function sweepSvg(s, kind, title, W, lo, hi){
+  const lines = sweepLines(s, kind), H = 250, left = 46, right = 16, top = 10, bottom = 42;
+  const kLo = Math.log10(lines[0].k), kHi = Math.log10(lines[lines.length - 1].k);
+  const x = k => left + (Math.log10(k) - kLo) / (kHi - kLo || 1) * (W - left - right);
+  const y = v => top + (hi - Math.log10(v)) / (hi - lo || 1) * (H - top - bottom);
+  let g = "";
+  // Ticks at 1, 2 and 5 times each power of ten; only the powers of ten when the range is wide.
+  for (let p = Math.floor(lo); p <= hi; p++) for (const step of hi - lo > 2.5 ? [1] : [1, 2, 5]) {
+    const v = step * 10 ** p;
+    if (Math.log10(v) < lo || Math.log10(v) > hi) continue;
+    g += `<line class="grid" x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}"/>
+      <text x="${left - 7}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+  }
+  lines.forEach(l => { g += `<text x="${x(l.k)}" y="${H - bottom + 17}" text-anchor="middle">${short(l.k)}</text>`; });
+  g += `<text x="${(left + W - right) / 2}" y="${H - 6}" text-anchor="middle">buckets k (log scale)</text>
+    <line class="ref" x1="${left}" x2="${W - right}" y1="${y(s.states)}" y2="${y(s.states)}"><title>${fmt(s.states)} states stored</title></line>`;
+  HASHES.forEach(([name, label, cls]) => {
+    g += `<path class="${cls}" d="${lines.map((l, i) => (i ? "L" : "M") + x(l.k).toFixed(1) + " " + y(l[name]).toFixed(1)).join("")}"/>`;
+  });
+  HASHES.forEach(([name, label, cls], h) => lines.forEach(l => {
+    const cx = x(l.k), cy = y(l[name]);
+    const shape = h === 0 ? `<circle cx="${cx}" cy="${cy}" r="4.6"/>`
+      : h === 1 ? `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8"/>`
+      : `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" transform="rotate(45 ${cx} ${cy})"/>`;
+    g += `<g class="pt ${cls}"><title>${label}, k = ${fmt(l.k)} (${l.load} states per bucket): ${fmt(l[name])} key comparisons</title>${shape}</g>`;
+  }));
+  return `<figure><figcaption>${title}</figcaption><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"
+    aria-label="${title}: key comparisons for each hash function as k grows">${g}</svg></figure>`;
+}
+
+function sweepPanel(c){
+  const s = c.sweep;
+  $("sweepPanel").hidden = !s;
+  if (!s) return;
+  const box = $("sweep");
+  // Lay out empty figures first, so the charts can be drawn at the width they will really get.
+  box.innerHTML = `<div class="sweep">${KINDS.map(() => "<figure></figure>").join("")}</div>`;
+  const W = Math.max(280, Math.floor(box.querySelector("figure").clientWidth));
+  const counts = s.rows.map(r => r.comparisons).concat(s.states);
+  const lo = Math.log10(Math.min(...counts)) - .08, hi = Math.log10(Math.max(...counts)) + .08;
+  const names = Object.fromEntries(HASHES.map(h => [h[0], h[1].toLowerCase()]));
+  const spread = kind => { const w = worst(s, kind);
+    return HASHES.map(h => `${names[h[0]]} up to ${w[h[0]].toFixed(1)}&times;`).join(", "); };
+  const shares = s.rows.map(r => r.pct_table), least = Math.min(...shares), most = Math.max(...shares);
+  const memory = most < 100 ? "smaller than the full table at every k tried"
+    : least >= 100 ? "<b>larger than the full table at every k tried</b>, so hashing saves no memory on this case"
+    : "smaller than the full table only for the smaller k";
+  box.innerHTML = `<div class="sweep">${KINDS.map(([kind, title]) => sweepSvg(s, kind, title, W, lo, hi)).join("")}</div>
+    <div class="legend">${HASHES.map(h => `<span><i class="sw ${h[2]}"></i>${h[1]}</span>`).join("")}
+      <span><i class="sw r"></i>${fmt(s.states)} states stored (what 1b counts)</span></div>
+    <ul class="facts">
+    <li><b>Fewer buckets, longer chains.</b> From right to left the table shrinks from 2 buckets per stored state to
+      1 bucket per 16 states. The height is the key comparisons 1c makes while finding and storing its ${fmt(s.states)} states.</li>
+    <li><b>Prime k:</b> against the best hash at the same k, ${spread("prime")}.</li>
+    <li><b>Power-of-two k:</b> against the best hash at the same k, ${spread("pow2")}.</li>
+    <li><b>Memory:</b> a stored state costs ${s.entry_bytes} bytes and a bucket ${s.bucket_bytes}, against 4 bytes per table
+      cell. Across this sweep the hash table takes ${pct(least)} to ${pct(most)} of the full table's memory: ${memory}.</li>
+    </ul>
+    <p class="foot">The ranking above is the graded run: vanilla hash with k = n&middot;W buckets (capped at 4,000,037), about
+    one bucket per table cell. This sweep is <code>./p3 ${c.id.replace(/^p0?/, "")} --sweep</code>; every run returned the
+    same optimal value and subset.</p>`;
 }
 
 function tabs(){
@@ -344,13 +458,25 @@ tabs();
 show(Math.max(0, fromHash()));
 addEventListener("hashchange", () => { if (fromHash() >= 0) show(fromHash()); });
 opsChart();
-addEventListener("resize", opsChart);
+addEventListener("resize", () => { opsChart(); sweepPanel(CASES[Math.max(0, fromHash())]); });
 bars("lossChart", CASES.map(c => { const g = by(c)[c.greedy];
   return {label:c.id, v:g.lost, text:`${usd(g.lost)} (${g.lost_pct}% of ${usd(c.optimal_value)})`}; }), "o");
 bars("spaceChart", CASES.map(c => { const h = by(c)["1c"], p = 100 * h.memory / c.full_table;
   return {label:c.id, v:p, text:`${p.toFixed(1)}% (${fmt(h.memory)} of ${fmt(c.full_table)} cells)`}; }), "w", 100);
 </script></body></html>
 """
+
+
+def build(source=None):
+    """Everything the page shows: each case's analysis plus its 1c bucket-count sweep."""
+    cases = load_cases(source)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        sweeping = pool.submit(sweep_cases, cases)  # the sweeps run while the cases are analysed
+        results = [analyse(case) for case in cases]
+        sweeps = sweeping.result()
+    for result in results:
+        result["sweep"] = sweeps[result["id"]]
+    return results
 
 
 def render(cases):
@@ -394,7 +520,7 @@ def load_images():
             if path.is_file() and path.suffix.lower() in IMAGE_TYPES}
 
 
-def serve():
+def serve(source=None):
     page = b""
     images = load_images()
 
@@ -419,8 +545,8 @@ def serve():
 
     server = bind(Handler)  # before the solver runs, so a busy port is reported at once
     try:
-        print("Running ./p3 on p20-p24 ...")
-        page = render(analyse_all()).encode()
+        print("Running ./p3 and its 1c sweep on p20-p24 (about 10 seconds) ...", flush=True)
+        page = render(build(source)).encode()
         print(f"Open http://{HOST}:{server.server_address[1]}  (Ctrl+C to stop)")
         server.serve_forever()
     except KeyboardInterrupt:
@@ -430,14 +556,17 @@ def serve():
 
 
 def main():
+    source = source_argument()
     if "--check" in sys.argv:
-        cases = analyse_all()
+        cases = build(source)
         for c in cases:
             print(f"{c['id']}: winner {c['winner']}, optimal {c['optimal_value']}, "
-                  f"greedy loses {next(m['lost'] for m in c['methods'] if m['method'] == c['greedy'])}")
+                  f"greedy loses {next(m['lost'] for m in c['methods'] if m['method'] == c['greedy'])}, "
+                  f"sweep {len(c['sweep']['rows'])} runs over {c['sweep']['states']} states")
+        render(cases)
         print("CHECK PASSED")
     else:
-        serve()
+        serve(source)
 
 
 if __name__ == "__main__":
