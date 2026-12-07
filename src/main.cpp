@@ -75,13 +75,13 @@ int runProjectCase(const std::string& argument) {
 }
 
 int runSignaturePlanner() {
-    std::cout << "Entering wine logistics signature functionality.\n";
+    std::cout << "Entering wine logistics signature functionality.\n" << std::flush;
     // The terminal planner remains standard-library Python so it can evolve
     // independently of the graded C++ algorithms.
-    const int status = std::system("python3 signature/wine_planner.py --signature");
+    const int status = std::system("python3 signature/wine_signature.py");
     if (status != 0) {
         std::cerr << "Unable to launch the signature planner. Run manually with: "
-                  << "python3 signature/wine_planner.py --signature\n";
+                  << "python3 signature/wine_signature.py\n";
     }
     return status;
 }

@@ -9,12 +9,13 @@ programming, hashed/space-efficient dynamic programming, and two greedy approach
 data/       Input instances and generated data sets
 output/     Saved runs for p00-p08
 graphs/     Graph scripts and report images
+signature/  Wine data pipeline, signature report, results web page and its images
 src/        Common input/result code, DP, greedy, and signature-task code
 ```
 
-The algorithm files are currently templates. The executable already parses a
+All five algorithms (1a, 1b, 1c, 2a, 2b) are implemented. The executable parses a
 problem number or prefix, loads `p##_c.txt`, `p##_w.txt`, and `p##_v.txt`, runs
-the task handlers, and prints the required report shape.
+every algorithm, and prints the required report shape.
 
 ## Where to put input files
 
@@ -68,35 +69,41 @@ delivery distances (WineLedger), packed case weight (about 16 kg still, 21 kg
 sparkling) and truck payloads. Assumed: order sizes, a 2/3 wholesale share of
 retail price, and $2.50 per km round trip.
 
-## Wine logistics planner
+## Signature results: which algorithm should load the truck?
 
-The interactive signature workflow is independent of the graded executable:
+`signature/wine_signature.py` runs `./p3` on p20–p24 and ranks the five methods in
+each case: optimal value first, then fewest basic operations, then least memory
+(1a/1b: the full (n+1)(W+1) table, 1c: reported hash entries, greedy: n items).
 
 ```sh
 make
-./p3
+./p3                                         # menu: pick a case, all cases, or the web page
+python3 signature/wine_signature.py --report # every case, writes output/ and graphs/
+python3 signature/wine_web.py                # results page at http://127.0.0.1:8000
+python3 signature/wine_web.py --port 8765    # same page on a port you choose
 ```
 
-The local webpage uses the same signature evaluator and solver evidence:
+If port 8000 is busy and no `--port` is given, the page uses the next free port and
+prints the address.
 
-```sh
-python3 signature/wine_web.py
-```
+`--report` writes `output/signature_results.json` and, under `graphs/`, CSV files
+plus three charts (PNG needs matplotlib): basic operations per method per case,
+dollars greedy loses, and the states 1c stored as a share of the full table. The web
+page shows the same numbers per case: the ranking, each truck drawn with one block
+per order for optimal versus greedy, the orders left on the dock, and the orders
+where the two disagree. Only `./p3` and the committed `data/` files are needed; if
+`signature/wine.sqlite` matches them, orders are labelled with their wine and
+delivery distance.
 
-Before the first web run, create the SQL cache if it is not already present. For the offline presentation fixture, use:
+How to read the ranking: basic operations are each algorithm's own counter as printed
+by `./p3`, not a running time. 1b and 1c solve the same subproblems; 1c counts the key
+comparisons in its hash chains, so the gap between them is a counting difference. The
+1c memory figure is its stored entries and does not include the bucket array.
 
-```sh
-python3 signature/wine_pipeline.py demo
-```
+The page's three Sonoma County pictures live in `signature/images/`. To use your own
+photos, replace the files and keep the names (`sonoma-hero.jpg`, `sonoma-grapes.jpg`,
+`sonoma-road.jpg`). Without them the page still works on plain panels.
 
-The network-backed `all` pipeline remains available when API access is working.
-
-Open `http://127.0.0.1:8000`. The page is a fixed, lightweight calculation visualizer: it uses the read-only SQL cache, runs the four configured truck/weight scenarios, shows the best generated plan and textual route calculations, compares value/basic operations/reported space, and can export the best eligible manifest. It has no personal route editor or map. Use `python3 signature/wine_web.py --check` to run the same benchmark without starting the server. Stop the local server with Ctrl+C.
-
-With no argument, `./p3` prints `Entering wine logistics signature functionality.` and enters the wine planner. Project functionality accepts a case number/prefix and invokes the existing solver; the prior direct form, `./p3 1`, remains supported. Within the signature menu, choose Monday for the committed `p20`/`p21` comparison, or choose the box-versus-semi comparison. When `signature/wine.sqlite` exists, the planner asks whether to use it or the offline six-order demonstration. Results are written to `output/wine_monday_plans.json` or `output/wine_plans.json`; charts and chart-ready CSV files are written under `graphs/`; an eligible dispatch selection is written to `output/wine_manifest.json`.
-
-The terminal truck comparison still evaluates solver results with the shared route evaluator. The webpage is intentionally narrower: the solver chooses between box truck and semi for the current parameters, and the browser displays generated-plan routes without a personal draft route. Truck plans rank by estimated revenue after the route's fuel and driver costs; Monday retains its delivery-adjusted value basis.
-
-Truck and trip assumptions are in `signature/truck_profiles.json`. The default comparison uses 120 round-trip miles and $4/gallon diesel. The planner uses only Python's standard library, including a dependency-free PNG exporter. End-of-input and Ctrl+C return cleanly to the shell.
-
-The planner is AI-assisted integration work around the student's existing solver: input adaptation, terminal presentation, logistics cost modeling, validation, JSON manifests, and chart exports. The student should disclose that integration in the signature presentation according to the course AI policy.
+The signature scripts were written with AI assistance (Claude) around our own C++
+solver, and the three landscape pictures are AI-generated illustrations, not
+photographs. Both are disclosed per the course AI policy.
