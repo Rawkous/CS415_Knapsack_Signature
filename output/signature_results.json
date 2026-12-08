@@ -9,15 +9,16 @@
   "optimal_value": 101388,
   "methods": [
    {
-    "method": "1c",
-    "name": "Hashed DP",
+    "method": "1b",
+    "name": "Memory-function DP",
     "value": 101388,
     "lost": 0,
     "lost_pct": 0.0,
     "optimal": true,
-    "ops": 7634,
-    "memory": 8230,
-    "memory_unit": "hash entries",
+    "ops": 8275,
+    "memory": 12926,
+    "memory_unit": "table cells",
+    "bytes": 51704,
     "subset": [
      1,
      2,
@@ -56,15 +57,16 @@
     "rank": 1
    },
    {
-    "method": "1b",
-    "name": "Memory-function DP",
+    "method": "1a",
+    "name": "Traditional DP",
     "value": 101388,
     "lost": 0,
     "lost_pct": 0.0,
     "optimal": true,
-    "ops": 8275,
+    "ops": 12645,
     "memory": 12926,
     "memory_unit": "table cells",
+    "bytes": 51704,
     "subset": [
      1,
      2,
@@ -103,15 +105,16 @@
     "rank": 2
    },
    {
-    "method": "1a",
-    "name": "Traditional DP",
+    "method": "1c",
+    "name": "Hashed DP",
     "value": 101388,
     "lost": 0,
     "lost_pct": 0.0,
     "optimal": true,
-    "ops": 12645,
-    "memory": 12926,
-    "memory_unit": "table cells",
+    "ops": 7634,
+    "memory": 8230,
+    "memory_unit": "hash entries",
+    "bytes": 263368,
     "subset": [
      1,
      2,
@@ -159,6 +162,7 @@
     "ops": 271,
     "memory": 45,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      1,
      2,
@@ -205,6 +209,7 @@
     "ops": 388,
     "memory": 45,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      1,
      2,
@@ -242,7 +247,7 @@
     "rank": 5
    }
   ],
-  "winner": "1c",
+  "winner": "1b",
   "greedy": "2a",
   "full_table": 12926,
   "orders": [
@@ -787,6 +792,10 @@
     "price": 52.0
    }
   ],
+  "table_bytes": 51704,
+  "tuned_k": 8231,
+  "graded_k": 12600,
+  "graded_1c_bytes": 298320,
   "labelled": true,
   "source": "files data/p20_c/w/v.txt, order labels from signature/wine.sqlite"
  },
@@ -809,6 +818,7 @@
     "ops": 14177,
     "memory": 16662,
     "memory_unit": "hash entries",
+    "bytes": 533272,
     "subset": [
      1,
      2,
@@ -855,6 +865,7 @@
     "ops": 16707,
     "memory": 208702,
     "memory_unit": "table cells",
+    "bytes": 834808,
     "subset": [
      1,
      2,
@@ -901,6 +912,7 @@
     "ops": 204165,
     "memory": 208702,
     "memory_unit": "table cells",
+    "bytes": 834808,
     "subset": [
      1,
      2,
@@ -947,6 +959,7 @@
     "ops": 271,
     "memory": 45,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      1,
      2,
@@ -993,6 +1006,7 @@
     "ops": 388,
     "memory": 45,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      1,
      2,
@@ -1575,6 +1589,10 @@
     "price": 52.0
    }
   ],
+  "table_bytes": 834808,
+  "tuned_k": 16673,
+  "graded_k": 204120,
+  "graded_1c_bytes": 2032848,
   "labelled": true,
   "source": "files data/p21_c/w/v.txt, order labels from signature/wine.sqlite"
  },
@@ -1597,6 +1615,7 @@
     "ops": 53526,
     "memory": 56371,
     "memory_unit": "hash entries",
+    "bytes": 1803920,
     "subset": [
      1,
      10,
@@ -1641,6 +1660,7 @@
     "ops": 56491,
     "memory": 548977,
     "memory_unit": "table cells",
+    "bytes": 2195908,
     "subset": [
      1,
      10,
@@ -1685,6 +1705,7 @@
     "ops": 544440,
     "memory": 548977,
     "memory_unit": "table cells",
+    "bytes": 2195908,
     "subset": [
      1,
      10,
@@ -1729,6 +1750,7 @@
     "ops": 702,
     "memory": 120,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      1,
      10,
@@ -1773,6 +1795,7 @@
     "ops": 817,
     "memory": 120,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      1,
      10,
@@ -3253,6 +3276,10 @@
     "price": 30.0
    }
   ],
+  "table_bytes": 2195908,
+  "tuned_k": 56377,
+  "graded_k": 544320,
+  "graded_1c_bytes": 5707464,
   "labelled": true,
   "source": "files data/p22_c/w/v.txt, order labels from signature/wine.sqlite"
  },
@@ -3266,15 +3293,16 @@
   "optimal_value": 245648,
   "methods": [
    {
-    "method": "1c",
-    "name": "Hashed DP",
+    "method": "1b",
+    "name": "Memory-function DP",
     "value": 245648,
     "lost": 0,
     "lost_pct": 0.0,
     "optimal": true,
-    "ops": 546621,
-    "memory": 568572,
-    "memory_unit": "hash entries",
+    "ops": 568772,
+    "memory": 1550112,
+    "memory_unit": "table cells",
+    "bytes": 6200448,
     "subset": [
      2,
      4,
@@ -3346,15 +3374,16 @@
     "rank": 1
    },
    {
-    "method": "1b",
-    "name": "Memory-function DP",
+    "method": "1a",
+    "name": "Traditional DP",
     "value": 245648,
     "lost": 0,
     "lost_pct": 0.0,
     "optimal": true,
-    "ops": 568772,
+    "ops": 1542400,
     "memory": 1550112,
     "memory_unit": "table cells",
+    "bytes": 6200448,
     "subset": [
      2,
      4,
@@ -3426,15 +3455,16 @@
     "rank": 2
    },
    {
-    "method": "1a",
-    "name": "Traditional DP",
+    "method": "1c",
+    "name": "Hashed DP",
     "value": 245648,
     "lost": 0,
     "lost_pct": 0.0,
     "optimal": true,
-    "ops": 1542400,
-    "memory": 1550112,
-    "memory_unit": "table cells",
+    "ops": 546621,
+    "memory": 568572,
+    "memory_unit": "hash entries",
+    "bytes": 18194344,
     "subset": [
      2,
      4,
@@ -3515,6 +3545,7 @@
     "ops": 1455,
     "memory": 200,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      2,
      4,
@@ -3594,6 +3625,7 @@
     "ops": 1550,
     "memory": 200,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      2,
      4,
@@ -3664,7 +3696,7 @@
     "rank": 5
    }
   ],
-  "winner": "1c",
+  "winner": "1b",
   "greedy": "2b",
   "full_table": 1550112,
   "orders": [
@@ -6069,6 +6101,10 @@
     "price": 20.0
    }
   ],
+  "table_bytes": 6200448,
+  "tuned_k": 568577,
+  "graded_k": 1542200,
+  "graded_1c_bytes": 25983328,
   "labelled": true,
   "source": "files data/p23_c/w/v.txt, order labels from signature/wine.sqlite"
  },
@@ -6091,6 +6127,7 @@
     "ops": 1161,
     "memory": 1679,
     "memory_unit": "hash entries",
+    "bytes": 53840,
     "subset": [
      1,
      13,
@@ -6114,6 +6151,7 @@
     "ops": 1704,
     "memory": 117962,
     "memory_unit": "table cells",
+    "bytes": 471848,
     "subset": [
      1,
      13,
@@ -6137,6 +6175,7 @@
     "ops": 113425,
     "memory": 117962,
     "memory_unit": "table cells",
+    "bytes": 471848,
     "subset": [
      1,
      13,
@@ -6160,6 +6199,7 @@
     "ops": 120,
     "memory": 25,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      7,
      13,
@@ -6182,6 +6222,7 @@
     "ops": 131,
     "memory": 25,
     "memory_unit": "items",
+    "bytes": null,
     "subset": [
      7,
      13,
@@ -6500,6 +6541,10 @@
     "price": 40.0
    }
   ],
+  "table_bytes": 471848,
+  "tuned_k": 1693,
+  "graded_k": 113400,
+  "graded_1c_bytes": 947496,
   "labelled": true,
   "source": "files data/p24_c/w/v.txt, order labels from signature/wine.sqlite"
  }

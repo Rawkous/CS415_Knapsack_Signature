@@ -17,11 +17,10 @@ If port 8000 is busy and no --port was given, the next free port is used.
 import errno
 import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from wine_signature import analyse, load_cases, sweep_cases
+from wine_signature import analyse_all
 from wine_sources import source_argument
 
 HOST, PORT = "127.0.0.1", 8000
@@ -119,6 +118,7 @@ border-radius:4px 4px 12px 12px;padding:10px 12px 12px;transition:transform .2s,
 .sw.e{background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px);opacity:.6}
 .scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td .sub{display:block;font-size:12px;color:var(--muted)}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
 th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
@@ -130,6 +130,7 @@ td.ops i.g{background:var(--gold)}
 .dotm{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--wine)}
 .dotm.g{background:var(--gold)}
 .charts{display:grid;gap:16px}
+.charts>*{min-width:0}  /* let wide charts scroll inside their panel instead of widening the page */
 /* One grid per chart, so every bar shares the same track width and the lengths compare honestly. */
 .bars{display:grid;grid-template-columns:44px minmax(60px,1fr) auto;gap:10px 12px;align-items:center;
 font-variant-numeric:tabular-nums}
@@ -164,7 +165,7 @@ transform-origin:left}
 .notes{margin:0;padding-left:18px;color:var(--muted);font-size:14px;max-width:86ch}
 .notes li{margin:4px 0}.notes b{color:var(--ink);font-weight:600}
 .foot{font-size:13px;margin:10px 0 0}
-@media (max-width:640px){.bars{grid-template-columns:36px 1fr;row-gap:4px}.hbar .t{grid-column:2;margin-bottom:6px}}
+@media (max-width:640px){.bars{grid-template-columns:36px minmax(0,1fr);row-gap:4px}.hbar .t{grid-column:2;margin-bottom:6px}}
 @media (max-width:820px){th,td{padding:8px 6px;font-size:13.5px}th{font-size:10.5px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -174,8 +175,8 @@ transform-origin:left}
 <h1>Which algorithm should load the <em>wine truck</em>?</h1>
 <p class="lede">Each case is a day of pending California wine orders and one delivery truck. Every order is
 an item: its weight is cases or kilograms, its value is wholesale revenue minus delivery cost. All five
-project algorithms load the truck, and they are ranked by <b>optimal value first, then fewest counted
-basic operations, then least memory</b>.</p>
+project algorithms load the truck, and they are ranked by <b>optimal value first, then least memory,
+then fewest counted basic operations</b>.</p>
 </div>
 <svg class="hills" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
 <path d="M0 60V34c150-26 300-26 450-6s300 28 450 8 200-30 300-26v50z"/></svg>
@@ -204,10 +205,11 @@ reserves the whole table.</p></section>
 <li><b>Basic operations are counters, not a stopwatch.</b> They are what <code>./p3</code> prints: 1a counts every
 table cell, 1b every state it computes, 1c the key comparisons in its hash chains, and the greedy methods their
 sort or heap comparisons plus the selection passes.</li>
-<li><b>1b and 1c solve the same subproblems.</b> 1c ranks ahead of 1b because of what each one counts, so read that
-gap as a counting difference and the gap to 1a as real work saved.</li>
-<li><b>Memory is in each method's own unit:</b> table cells for 1a and 1b, stored entries for 1c (its bucket array
-is not included), and items for greedy.</li>
+<li><b>1b and 1c solve the same subproblems.</b> The gap between their counts is a counting difference, so memory,
+not the counters, decides between the exact methods. The gap to 1a is real work saved, which puts 1b ahead of 1a.</li>
+<li><b>Memory is in bytes for the DP methods:</b> 4 per table cell for 1a and 1b; for 1c, 24 per stored state plus 8
+per bucket, with the buckets tuned to about one per state (the sizes <code>./p3 --sweep</code> reports on this
+build). Greedy keeps only its n items.</li>
 <li><b>Values are modeled.</b> Bottle prices are real and distances are WineLedger's straight-line distances; order
 sizes are simulated, wholesale is taken as two thirds of retail, and delivery costs $2.50 per km round trip.</li>
 </ul></section>
@@ -229,6 +231,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const by = c => Object.fromEntries(c.methods.map(m => [m.method, m]));
 const greedy = m => !m.startsWith("1");
 const unit1 = c => c.unit === "kg" ? "kg" : "case";
+const bytes = b => b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1e3).toFixed(1) + " KB";
 const times = r => (r >= 10 ? fmt(Math.round(r)) : r.toFixed(1)) + "&times;";
 // Greedy's own order: value per unit of weight, highest first, earlier item on ties.
 const density = (a, b) => b.value * a.weight - a.value * b.weight || a.item - b.item;
@@ -264,6 +267,18 @@ function rig(c, plan, other, title, id){
       ${[90, 132, 640, 682, 900].map(wheel).join("")}</svg></figure>`;
 }
 
+// Why the winner beat the other exact methods: memory between 1b and 1c, work between 1b and 1a.
+function winnerNote(c, m){
+  const win = m[c.winner], hashed = m["1c"], table = m["1b"], full = m["1a"];
+  if (win.method === "1c")
+    return `Optimal at ${usd(win.value)} in ${bytes(win.bytes)}, ${Math.round(100 * win.bytes / c.table_bytes)}% of the
+      ${bytes(c.table_bytes)} full table, with ${fmt(c.tuned_k)} buckets.`;
+  if (win.method === "1b")
+    return `Optimal at ${usd(win.value)}. Hashing would take ${times(hashed.bytes / table.bytes)} the memory here, and 1b
+      counts ${times(full.ops / win.ops)} fewer operations than 1a in the same ${bytes(c.table_bytes)} table.`;
+  return `Optimal at ${usd(win.value)}.`;
+}
+
 function show(i, focus){
   const c = CASES[i], m = by(c), win = m[c.winner], g = m[c.greedy], full = m["1a"];
   document.querySelectorAll("#tabs button").forEach((b, k) => {
@@ -274,7 +289,7 @@ function show(i, focus){
 
   $("cards").innerHTML = `
    <div class="card"><div class="label">Winner</div><div class="big">${win.method} ${win.name}</div>
-     <div class="note">Optimal at ${usd(win.value)}, with ${times(full.ops / win.ops)} fewer counted operations than the full table (1a).</div></div>
+     <div class="note">${winnerNote(c, m)}</div></div>
    <div class="card g"><div class="label">Fewest counted operations</div><div class="big">${g.method} ${g.name}</div>
      <div class="note">${times(win.ops / g.ops)} fewer than the winner, but it leaves ${usd(g.lost)} (${g.lost_pct}%) on the dock.</div></div>
    <div class="card n"><div class="label">Demand vs truck</div><div class="big">${fmt(c.demand)} / ${fmt(c.capacity)} ${c.unit}</div>
@@ -300,9 +315,11 @@ function show(i, focus){
     <td><i class="dotm${greedy(x.method) ? " g" : ""}"></i>${x.method} ${x.name}</td>
     <td>${usd(x.value)}</td><td>${x.optimal ? '<span class="ok">&#10003; optimal</span>' : usd(x.lost) + " (" + x.lost_pct + "%)"}</td>
     <td class="ops">${fmt(x.ops)}<i class="${greedy(x.method) ? "g" : ""}" style="width:${(100 * Math.log10(Math.max(x.ops, 1)) / top).toFixed(1)}%"></i></td>
-    <td>${fmt(x.memory)} ${x.memory_unit}</td></tr>`).join("")}</tbody></table></div>
+    <td>${x.bytes == null ? `${fmt(x.memory)} ${x.memory_unit}`
+      : `${bytes(x.bytes)}<span class="sub">${fmt(x.memory)} ${x.memory_unit}</span>`}</td></tr>`).join("")}</tbody></table></div>
     <p class="foot">Bars under the operation counts are on a log scale. 1b and 1c both solved ${fmt(m["1c"].memory)} states here;
-    1a filled all ${fmt(c.n * c.capacity)}.</p>`;
+    1a filled all ${fmt(c.n * c.capacity)}. 1c's memory includes its ${fmt(c.tuned_k)} buckets; the graded run's
+    k = ${fmt(c.graded_k)} buckets would take ${bytes(c.graded_1c_bytes)}.</p>`;
 
   const diff = c.orders.filter(o => o.loaded !== o.greedy_loaded), showWeight = c.unit === "kg" || !c.labelled;
   $("diff").innerHTML = diff.length ? `<div class="scroll"><table><thead><tr><th>Order</th><th>Taken by</th>
@@ -469,11 +486,7 @@ bars("spaceChart", CASES.map(c => { const h = by(c)["1c"], p = 100 * h.memory / 
 
 def build(source=None):
     """Everything the page shows: each case's analysis plus its 1c bucket-count sweep."""
-    cases = load_cases(source)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        sweeping = pool.submit(sweep_cases, cases)  # the sweeps run while the cases are analysed
-        results = [analyse(case) for case in cases]
-        sweeps = sweeping.result()
+    results, sweeps = analyse_all(source)
     for result in results:
         result["sweep"] = sweeps[result["id"]]
     return results

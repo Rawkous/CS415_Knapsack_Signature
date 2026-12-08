@@ -76,8 +76,12 @@ retail price, and $2.50 per km round trip.
 ## Signature results: which algorithm should load the truck?
 
 `signature/wine_signature.py` runs `./p3` on p20–p24 and ranks the five methods in
-each case: optimal value first, then fewest basic operations, then least memory
-(1a/1b: the full (n+1)(W+1) table, 1c: reported hash entries, greedy: n items).
+each case: optimal value first, then least memory in bytes, then fewest basic operations.
+Memory is 4 bytes per cell of the full (n+1)(W+1) table for 1a and 1b, and for 1c its stored
+entries plus buckets at about one bucket per entry (24 and 8 bytes, as `./p3 --sweep`
+reports); greedy keeps only its n items. On the committed data that makes 1b the winner on
+p20 and p23, where hashing would need 5.1x and 2.9x the table's memory, and 1c the winner
+on p21, p22 and p24.
 
 ```sh
 make
@@ -102,8 +106,10 @@ delivery distance.
 
 How to read the ranking: basic operations are each algorithm's own counter as printed
 by `./p3`, not a running time. 1b and 1c solve the same subproblems; 1c counts the key
-comparisons in its hash chains, so the gap between them is a counting difference. The
-1c memory figure is its stored entries and does not include the bucket array.
+comparisons in its hash chains, so the gap between them is a counting difference. That
+is why memory, not the counters, decides between the exact methods. The graded run's
+k = n·W buckets would make 1c larger than the table on every case; the page shows that
+figure under the ranking.
 
 ## 1c experiment: bucket count k and hash function
 

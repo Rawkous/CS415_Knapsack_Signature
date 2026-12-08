@@ -4,7 +4,9 @@
 Each winery truck-loading case p20-p24 (built by wine_pipeline.py) is a 0/1 knapsack:
 orders are items, the truck's payload is the capacity. For every case this runs ./p3,
 collects value, basic operations and memory for 1a, 1b, 1c, 2a and 2b, and ranks the
-methods: optimal value first, then fewest basic operations, then least memory.
+methods: optimal value first, then least memory in bytes, then fewest basic operations.
+Memory decides before operations because each method counts a different kind of step
+(1c counts hash-chain comparisons), while bytes compare directly.
 
     python3 signature/wine_signature.py            menu (./p3 with no argument opens it too)
     python3 signature/wine_signature.py --report   print every case, write output/ and graphs/
@@ -51,6 +53,7 @@ HASHES = {
     "project": "Project (multiplicative)",
 }
 K_KINDS = {"prime": "prime k", "pow2": "power-of-two k"}
+GRADED_MAX_BUCKETS = 4000037             # 1c's graded k = n*W, capped here (DynamicPrograms.cpp)
 SWEEP_COURSE_CASE = "p08"                  # the largest course case
 SWEEP_WINE_CASES = ("p21", "p22", "p23")   # the kg cases, where the table is large
 
@@ -152,9 +155,29 @@ def memory(method, result, n, W):
     return n, "items"
 
 
-def analyse(case):
+def tuned_row(sweep):
+    """The sweep run with a prime k closest to one bucket per stored state (load 1)."""
+    return min((row for row in sweep["rows"] if row["kind"] == "prime"),
+               key=lambda row: abs(row["load"] - 1.0))
+
+
+def memory_bytes(method, n, W, sweep):
+    """Bytes each DP method needs, from the sizes ./p3 --sweep reports; None for greedy.
+
+    1c is counted with its buckets, at the tuned k (about one bucket per stored state).
+    """
+    if method in ("1a", "1b"):
+        return sweep["table_bytes"]
+    if method == "1c":
+        return tuned_row(sweep)["bytes"]
+    return None
+
+
+def analyse(case, sweep=None, results=None):
+    """One case ranked. Pass its sweep and ./p3 results when they were already run."""
     weights, values, W, n = case.weights, case.values, case.capacity, case.n
-    results = run_p3(case)
+    results = results or run_p3(case)
+    sweep = sweep or run_sweep(case)
     best = results["1a"]["value"]
 
     methods = []
@@ -164,10 +187,12 @@ def analyse(case):
             "method": method, "name": METHODS[method], "value": r["value"],
             "lost": best - r["value"], "lost_pct": round(100 * (best - r["value"]) / best, 2),
             "optimal": r["value"] == best, "ops": r["ops"], "memory": mem,
-            "memory_unit": mem_unit, "subset": r["subset"],
-            "load": sum(weights[i - 1] for i in r["subset"]),
+            "memory_unit": mem_unit, "bytes": memory_bytes(method, n, W, sweep),
+            "subset": r["subset"], "load": sum(weights[i - 1] for i in r["subset"]),
         })
-    methods.sort(key=lambda m: (m["lost"], m["ops"], m["memory"]))
+    # Bytes before ops: the op counters count different steps, bytes compare directly.
+    # Greedy keeps only its n items, less than any DP, so it ranks as 0 bytes on a value tie.
+    methods.sort(key=lambda m: (m["lost"], m["bytes"] or 0, m["ops"]))
     for rank, m in enumerate(methods, 1):
         m["rank"] = rank
 
@@ -187,12 +212,22 @@ def analyse(case):
         "demand": sum(weights), "optimal_value": best, "methods": methods,
         "winner": winner["method"], "greedy": greedy["method"],
         "full_table": (n + 1) * (W + 1), "orders": orders,
+        "table_bytes": sweep["table_bytes"], "tuned_k": tuned_row(sweep)["k"],
+        "graded_k": min(n * W, GRADED_MAX_BUCKETS),
+        "graded_1c_bytes": min(n * W, GRADED_MAX_BUCKETS) * sweep["bucket_bytes"]
+                           + sweep["states"] * sweep["entry_bytes"],
         "labelled": case.details is not None, "source": case.origin,
     }
 
 
-def analyse_all(source=None):
-    return [analyse(case) for case in load_cases(source)]
+def analyse_all(source=None, cases=None):
+    """Every case analysed; the 1c sweeps run in the background while ./p3 solves each case."""
+    cases = list(cases if cases is not None else load_cases(source))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        sweeping = pool.submit(sweep_cases, cases)
+        runs = [(case, run_p3(case)) for case in cases]
+        sweeps = sweeping.result()
+    return [analyse(case, sweeps[case.prefix], run) for case, run in runs], sweeps
 
 
 def money(x):
@@ -209,17 +244,25 @@ def print_case(case):
     for m in case["methods"]:
         lost = "optimal" if m["optimal"] else f"{money(m['lost'])} ({m['lost_pct']}%)"
         print(f"  {m['rank']:<5}{m['method'] + ' ' + m['name']:<24}{money(m['value']):>10}"
-              f"{lost:>16}{m['ops']:>12,}  {m['memory']:,} {m['memory_unit']}")
+              f"{lost:>16}{m['ops']:>12,}  "
+              + (f"{m['bytes']:,} bytes ({m['memory']:,} {m['memory_unit']})" if m["bytes"]
+                 else f"{m['memory']:,} {m['memory_unit']}"))
 
     by = {m["method"]: m for m in case["methods"]}
     win, greedy, table = by[case["winner"]], by[case["greedy"]], by["1a"]
-    print(f"\n  Winner: {win['method']} {win['name']}, optimal with "
-          f"{table['ops'] / win['ops']:.1f}x fewer counted basic ops than the full table.")
+    hashed, kept = by["1c"], by["1b"]
+    if win["method"] == "1c":
+        why = (f"{win['bytes']:,} bytes, {100 * win['bytes'] / case['table_bytes']:.0f}% of the full "
+               f"table, with {case['tuned_k']:,} buckets")
+    else:
+        why = (f"hashing would take {hashed['bytes'] / kept['bytes']:.1f}x the memory, and 1b counts "
+               f"{table['ops'] / kept['ops']:.1f}x fewer ops than 1a in the same table")
+    print(f"\n  Winner: {win['method']} {win['name']}, optimal; {why}.")
     print(f"  Fewest ops: {greedy['method']} {greedy['name']} loses {money(greedy['lost'])} "
           f"({greedy['lost_pct']}%) but counts {win['ops'] / greedy['ops']:.0f}x fewer ops "
           f"than the winner.")
     print("  Note: ops are each method's own counter (1c counts hash-chain comparisons); "
-          "1b and 1c solve the same states.")
+          "1b and 1c solve the same states, so memory decides between them.")
     loaded = [o for o in case["orders"] if o["loaded"]]
     print(f"  Truck: {len(loaded)} of {case['n']} orders loaded, {win['load']:,} / "
           f"{case['capacity']:,} {unit} ({100 * win['load'] / case['capacity']:.1f}% full), "
@@ -434,7 +477,7 @@ def draw_sweep_chart(sweeps):
 
 
 def report(source=None):
-    cases = analyse_all(source)
+    cases, _ = analyse_all(source)
     for case in cases:
         print_case(case)
     print("\nWrote:")
