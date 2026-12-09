@@ -2,6 +2,7 @@
 #include "common/Result.h"
 #include "dp/DynamicPrograms.h"
 #include "greedy/GreedyAlgos.h"
+#include "signature/PlannerMethods.h"
 #include "signature/SignatureTask.h"
 
 #include <cstdlib>
@@ -86,6 +87,18 @@ int runSweepCase(const std::string& argument) {
     return runSignatureTask(input);
 }
 
+// Signature dispatch planner: one method at a time (opt-in; the graded run is unchanged).
+int runOneMethod(const std::string& argument, const std::string& method, bool plannerRule) {
+    const std::string prefix = normalizePrefix(argument);
+    KnapsackInput input;
+    if (!input.load(prefix)) {
+        std::cerr << "Unable to load " << prefix
+                  << "_{c,w,v}.txt from data/ or the current directory.\n";
+        return 1;
+    }
+    return runSingleMethod(input, method, plannerRule);
+}
+
 int runSignaturePlanner() {
     std::cout << "Entering wine logistics signature functionality.\n" << std::flush;
     // The terminal planner remains standard-library Python so it can evolve
@@ -103,6 +116,8 @@ int main(int argc, char* argv[]) {
     if (argc == 1) return runSignaturePlanner();
     if (argc == 2) return runProjectCase(argv[1]);
     if (argc == 3 && std::string(argv[2]) == "--sweep") return runSweepCase(argv[1]);
-    std::cerr << "Usage: " << argv[0] << " [problem number or prefix] [--sweep]\n";
+    if (argc == 4 && std::string(argv[2]) == "--method") return runOneMethod(argv[1], argv[3], false);
+    if (argc == 4 && std::string(argv[2]) == "--planner-method") return runOneMethod(argv[1], argv[3], true);
+    std::cerr << "Usage: " << argv[0] << " [problem number or prefix] [--sweep | --method M | --planner-method M]\n";
     return 1;
 }

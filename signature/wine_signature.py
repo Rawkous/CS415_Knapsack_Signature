@@ -58,12 +58,97 @@ SWEEP_COURSE_CASE = "p08"                  # the largest course case
 SWEEP_WINE_CASES = ("p21", "p22", "p23")   # the kg cases, where the table is large
 
 
-def solver():
-    for name in ("p3", "p3.exe"):
+class SolverError(Exception):
+    """./p3 gave no usable answer: missing binary, crash, timeout or unexpected output."""
+
+
+def find_solver():
+    # A project folder shared with WSL can hold both builds: `p3` (Linux) and `p3.exe` (Windows).
+    # Try this platform's own build first so neither one shadows the other.
+    for name in (("p3.exe", "p3") if os.name == "nt" else ("p3", "p3.exe")):
         path = ROOT / name
         if path.exists() and os.access(path, os.X_OK):
             return path
-    sys.exit("./p3 was not found. Build it from the project folder with: make")
+    return None
+
+
+def _wsl_path(path):
+    path = Path(path).resolve()
+    return "/mnt/" + path.drive[0].lower() + path.as_posix()[2:]
+
+
+def solver_command(path, *args):
+    """argv for ./p3. On Windows a Linux ELF is started through WSL."""
+    path = Path(path)
+    if os.name == "nt":
+        try:
+            head = path.read_bytes()[:4]
+        except OSError:
+            head = b""
+        if head == b"\x7fELF":
+            return ["wsl", "-e", _wsl_path(path), *args]
+    return [str(path), *args]
+
+
+def solver():
+    path = find_solver()
+    if path is None:
+        sys.exit("./p3 was not found. Build it from the project folder with: make")
+    return path
+
+
+def run_method(method, weights, values, capacity, planner=True, timeout=60):
+    """One existing method on one instance: `./p3 <case> --planner-method M` (or --method M).
+
+    Used by the dispatch planner, which needs one method at a time. The instance is written
+    as the usual three integer files in its own temporary folder. Every failure is raised as
+    SolverError so a caller (such as the web server) can report it and keep running.
+    Returns {value, subset, ops, space, buckets, aux_bytes}; subset holds local 1-based items.
+    """
+    if method not in METHODS:
+        raise SolverError(f"unknown method {method!r}")
+    path = find_solver()
+    if path is None:
+        raise SolverError("./p3 was not found. Build it from the project folder with: make")
+    flag = "--planner-method" if planner else "--method"
+    with tempfile.TemporaryDirectory(prefix="wine-dispatch-") as folder:
+        base = Path(folder) / "ptrip"
+        Path(f"{base}_c.txt").write_text(f"{int(capacity)}\n")
+        Path(f"{base}_w.txt").write_text("".join(f"{int(w)}\n" for w in weights))
+        Path(f"{base}_v.txt").write_text("".join(f"{int(v)}\n" for v in values))
+        try:
+            out = subprocess.run(solver_command(path, "ptrip", flag, method), cwd=folder,
+                                 capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            raise SolverError(f"{method} did not finish within {timeout} s") from error
+        except OSError as error:
+            raise SolverError(f"could not start ./p3: {error}") from error
+    if out.returncode:
+        detail = out.stderr.strip() or f"exit status {out.returncode}"
+        raise SolverError(f"./p3 {flag} {method} failed: {detail}")
+    return parse_method(out.stdout, method)
+
+
+def parse_method(text, method):
+    """The fields of one `--method`/`--planner-method` block, or SolverError."""
+    def field(pattern, required=True):
+        found = re.search(pattern, text, re.M)
+        if not found and required:
+            raise SolverError(f"./p3 printed no '{pattern}' line for {method}")
+        return found.group(1) if found else None
+
+    tag = re.escape(f"({method})")
+    subset = field(rf"^{tag}[^\n]* Optimal subset: \{{([^}}]*)\}}\s*$")
+    buckets = field(r"^\(1c\) Buckets: (\d+)\s*$", required=False)
+    space = field(rf"^{tag}[^\n]* Space Taken: (\d+)\s*$", required=False)
+    return {
+        "value": int(field(rf"^{tag}[^\n]* Optimal value: (-?\d+)\s*$")),
+        "subset": [int(x) for x in re.findall(r"-?\d+", subset)],
+        "ops": int(field(rf"^{tag}[^\n]* Total Basic Ops: (\d+)\s*$")),
+        "space": int(space) if space is not None else None,
+        "buckets": int(buckets) if buckets is not None else None,
+        "aux_bytes": int(field(rf"^{tag} Auxiliary bytes \(estimated\): (\d+)\s*$")),
+    }
 
 
 def run_solver(case, *flags, timeout=120):
@@ -77,7 +162,7 @@ def run_solver(case, *flags, timeout=120):
         Path(f"{base}_c.txt").write_text(f"{case.capacity}\n")
         Path(f"{base}_w.txt").write_text("".join(f"{w}\n" for w in case.weights))
         Path(f"{base}_v.txt").write_text("".join(f"{v}\n" for v in case.values))
-        out = subprocess.run([str(solver()), case.prefix, *flags], cwd=folder,
+        out = subprocess.run(solver_command(solver(), case.prefix, *flags), cwd=folder,
                              capture_output=True, text=True, timeout=timeout)
     if out.returncode:
         sys.exit(f"./p3 {' '.join([case.prefix, *flags])} failed: {out.stderr.strip()}")
@@ -220,13 +305,39 @@ def analyse(case, sweep=None, results=None):
     }
 
 
+def light_sweep(case, results):
+    """A one-row stand-in for ./p3 --sweep, used for the biweekly cases to keep startup short."""
+    n, W = case.n, case.capacity
+    cells = (n + 1) * (W + 1)
+    states = results["1c"]["space"] or cells
+    entry_b, bucket_b, cell_b = 24, 8, 4
+    k = max(1, states)
+    bytes_ = states * entry_b + k * bucket_b
+    return {
+        "id": case.prefix, "title": case.title, "n": n, "capacity": W, "light": True,
+        "states": states, "table_cells": cells, "table_bytes": cells * cell_b,
+        "entry_bytes": entry_b, "bucket_bytes": bucket_b,
+        "rows": [{"kind": "prime", "hash": "vanilla", "k": k, "load": 1.0,
+                  "comparisons": results["1c"]["ops"], "bytes": bytes_,
+                  "pct_table": round(100 * bytes_ / max(1, cells * cell_b), 2)}],
+    }
+
+
 def analyse_all(source=None, cases=None):
-    """Every case analysed; the 1c sweeps run in the background while ./p3 solves each case."""
+    """Every case analysed; the 1c sweeps run in the background while ./p3 solves each case.
+
+    Full ./p3 --sweep stays on the graded p20–p24 cases. Biweekly p25–p28 get a light
+    stand-in built from the graded 1c run so the page still has memory figures.
+    """
     cases = list(cases if cases is not None else load_cases(source))
+    graded = [c for c in cases if int(c.prefix[1:]) <= 24]
     with ThreadPoolExecutor(max_workers=1) as pool:
-        sweeping = pool.submit(sweep_cases, cases)
+        sweeping = pool.submit(sweep_cases, graded)
         runs = [(case, run_p3(case)) for case in cases]
         sweeps = sweeping.result()
+    for case, run in runs:
+        if case.prefix not in sweeps:
+            sweeps[case.prefix] = light_sweep(case, run)
     return [analyse(case, sweeps[case.prefix], run) for case, run in runs], sweeps
 
 

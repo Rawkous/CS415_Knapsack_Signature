@@ -25,11 +25,69 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from wine_pipeline import (DATA_DIR, DB_PATH, SCENARIOS, api_wines, generate_orders,
-                           ledger_distances)
+                           ledger_distances, wine_category)
 
 
 class SourceUnavailable(Exception):
     """The source cannot provide the case right now (missing file, database or network)."""
+
+
+CATALOG_SETUP_COMMAND = "python3 signature/wine_pipeline.py fetch"
+
+
+class CatalogUnavailable(SourceUnavailable):
+    """The dispatch planner's wine catalog cannot be read (missing database, table or wines)."""
+
+    def __init__(self, message, code="catalog_missing"):
+        super().__init__(message)
+        self.code = code
+
+
+class WineCatalog:
+    """Read-only view of the `wines` table, for the dispatch planner (wine_dispatch.py).
+
+    The planner generates its own orders on demand from these rows. It never reads or
+    writes the `orders` table, which holds the benchmark cases p20-p24 (SqliteSource).
+    `python3 signature/wine_pipeline.py fetch` builds the table; nothing here writes.
+    """
+
+    def __init__(self, path=DB_PATH):
+        self.path = Path(path)
+
+    def wines(self):
+        """[(id, variety, price)] in ascending id order, or raise CatalogUnavailable.
+
+        price is the retail bottle price in USD from the catalog (used for wholesale
+        revenue and late penalties in the biweekly planner).
+        """
+        if not self.path.exists():
+            raise CatalogUnavailable(f"{self.path.name} was not found in {self.path.parent}")
+        try:
+            conn = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
+            try:
+                rows = conn.execute("SELECT id, variety, price FROM wines ORDER BY id").fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error as error:
+            raise CatalogUnavailable(f"cannot read the wines table in {self.path.name}: {error}",
+                                     code="catalog_unreadable") from error
+        rows = [(int(wine_id), str(variety), float(price or 0))
+                for wine_id, variety, price in rows if variety]
+        if not rows:
+            raise CatalogUnavailable(f"the wines table in {self.path.name} is empty", code="catalog_empty")
+        return rows
+
+    def status(self):
+        """What the planner's setup screen shows: ready or not, and how to fix it."""
+        base = {"path": f"signature/{self.path.name}", "command": CATALOG_SETUP_COMMAND}
+        try:
+            rows = self.wines()
+        except CatalogUnavailable as error:
+            return {**base, "ready": False, "code": error.code, "message": str(error)}
+        counts = {"still": 0, "sparkling": 0}
+        for _, variety, _price in rows:
+            counts[wine_category(variety)] += 1
+        return {**base, "ready": True, "wines": len(rows), **counts}
 
 
 @dataclass(frozen=True)
@@ -87,6 +145,23 @@ class DataSource(ABC):
         return [self.load(scenario) for scenario in SCENARIOS]
 
 
+def biweek_file_cases(directory=DATA_DIR):
+    """p25–p28 when wine_biweekly.py has exported them into data/."""
+    try:
+        from wine_biweekly import BIWEEK_SCENARIOS
+    except ImportError:
+        return []
+    source = FileSource(directory)
+    cases = []
+    for num, title, _grp, _n, unit, _capacity, _truck, _fill in BIWEEK_SCENARIOS:
+        prefix = f"p{num:02d}"
+        try:
+            cases.append(source.read(prefix, title, unit))
+        except SourceUnavailable:
+            pass
+    return cases
+
+
 class FileSource(DataSource):
     """The pNN_c.txt, pNN_w.txt and pNN_v.txt files: exactly what ./p3 reads when graded.
 
@@ -127,6 +202,10 @@ class FileSource(DataSource):
         return Case(case.prefix, case.title, case.unit, case.capacity, case.weights, case.values,
                     origin=f"{case.origin}, order labels from {self.labels.label}",
                     details=labelled.details)
+
+    def cases(self):
+        """Graded p20–p24, then the biweekly p25–p28 files when present."""
+        return [self.load(scenario) for scenario in SCENARIOS] + biweek_file_cases(self.directory)
 
 
 class SqliteSource(DataSource):

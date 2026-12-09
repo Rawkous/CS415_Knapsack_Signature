@@ -12,7 +12,8 @@ SOURCES := \
 	src/greedy/GreedyAlgos.cpp \
 	src/greedy/Sort.cpp \
 	src/greedy/MaxHeap.cpp \
-	src/signature/SignatureTask.cpp
+	src/signature/SignatureTask.cpp \
+	src/signature/PlannerMethods.cpp
 
 OBJECTS := $(SOURCES:.cpp=.o)
 

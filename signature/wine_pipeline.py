@@ -56,6 +56,9 @@ SCENARIOS = [
     (24, "Bulk restaurant orders, 26 ft truck, by weight", "bulk", 25, "kg", 4536, BULK_ORDERS),
 ]
 
+# Biweekly cases p25-p28 live in wine_biweekly.py (mixed formats + late costs). They are
+# exported to data/ the same way and show up on the web page next to p20-p24.
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wines (
     id INTEGER PRIMARY KEY,          -- row index in the source dataset
@@ -153,6 +156,11 @@ def fetch(pages, refresh):
     conn.commit()
 
 
+def wine_category(variety):
+    """'sparkling' or 'still', from the variety name the catalog stores."""
+    return "sparkling" if "Sparkling" in variety or "Champagne" in variety else "still"
+
+
 def generate_orders(wines, kms, seed):
     """Pending orders for every orders group, as {group: [order row, ...]}.
 
@@ -174,7 +182,7 @@ def generate_orders(wines, kms, seed):
             value = round(cases * 12 * price * WHOLESALE_SHARE - 2 * km * COST_PER_KM)
             if value <= 0:
                 continue  # an order that loses money is never worth carrying
-            kind = "sparkling" if "Sparkling" in variety or "Champagne" in variety else "still"
+            kind = wine_category(variety)
             orders.append((len(orders) + 1, wine_id, cases, cases * KG_PER_CASE[kind], km, value))
     return groups
 
