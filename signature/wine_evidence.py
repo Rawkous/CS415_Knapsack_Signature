@@ -689,6 +689,21 @@ def load_season(path=SEASON_FILE):
     }
 
 
+def order_weight_range(catalog=None, sizes=range(100, 3001, 100)):
+    """Lightest and heaviest order the generator makes, measured over a spread of shipment sizes.
+
+    Formats vary the packed kg a lot (a few half-bottles to a keg), so this is measured rather
+    than worked out from cases × kg per case. Falls back to that rule without a catalog.
+    """
+    try:
+        wines = (catalog or WineCatalog()).wines()
+        weights = [o.kg for n in sizes for o in wd.generate_orders(n, wines)]
+        return [min(weights), max(weights)]
+    except (CatalogUnavailable, wd.PlannerError, ValueError):
+        low, high = cfg.ORDER_CASES
+        return [low * min(cfg.KG_PER_CASE.values()), high * max(cfg.KG_PER_CASE.values())]
+
+
 def build_evidence(cases, runs=TIMING_RUNS, sweep_path=SWEEP_FILE, catalog=None, solve=run_method):
     """Everything the cost-case view shows, from the analysed benchmark cases and the saved sweep."""
     revenue = revenue_evidence(cases, runs, solve)
@@ -699,8 +714,7 @@ def build_evidence(cases, runs=TIMING_RUNS, sweep_path=SWEEP_FILE, catalog=None,
             trips["current"] = sweep_is_current(sweep, (catalog or WineCatalog()).wines())
         except CatalogUnavailable:
             trips["current"] = None   # no catalog here to compare with
-    low, high = cfg.ORDER_CASES
-    order_kg = [low * min(cfg.KG_PER_CASE.values()), high * max(cfg.KG_PER_CASE.values())]
+    order_kg = order_weight_range(catalog)
     return {"revenue": revenue, "trips": trips, "verdict": verdict(revenue, trips),
             "sweep_command": SWEEP_COMMAND, "model": {"order_kg": order_kg},
             "season": load_season(), "season_command": SEASON_COMMAND}

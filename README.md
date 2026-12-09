@@ -197,7 +197,7 @@ What the committed run (`output/trip_sweep.json`) shows:
   $7,162.12 on $31.0 million of deliveries (0.02%).
 - The loader matters only when the shipment almost fills its cheapest truck mix. Every
   shipment where greedy paid more had at most 58 kg of payload to spare, about the weight
-  of the smallest order (orders weigh 80 to 630 kg). Exact loading was the only loader
+  of a small order (orders weigh about 16 to 720 kg). Exact loading was the only loader
   that reached the lowest possible cost every time.
 - The exact method's extra computing is small at this scale: the slowest call measured,
   179 orders onto a semi, took about 0.14 s, against about 0.005 s for greedy.
@@ -245,10 +245,17 @@ The catalog file is not committed. Without it the planner shows a setup notice w
 
 - Inputs: N, the number of cases (1 to 3,000), and D, the one-way distance in miles (up to
   3,000, at most 3 decimals).
-- Case types: 20% of the cases (rounded down) are sparkling at 21 kg a case. The rest are still
-  wine at 16 kg a case.
-- Orders: the cases are split into whole orders of 5 to 30 cases (seed 42). Each order is a
-  wine of the right category from the catalog.
+- Case types: N counts standard-case equivalents (12 × 750 ml). 20% of them (rounded down)
+  are sparkling, the rest still wine.
+- Orders: the cases are split into whole orders of 5 to 30 case-equivalents (seed 42). Each
+  order is a wine of the right category from the catalog, in one product format drawn from
+  the Montgomery County warehouse sales mix (standard case, magnum, 3 L, 5 L, bag-in-box,
+  gift pack, half-bottles, sixth keg). Packed kg depends on the format, so orders weigh
+  about 16 to 720 kg.
+- Due days: each order gets a Must-Arrive-By day; one due within this 14-day run and left
+  behind costs 3% of its wholesale revenue. Value = wholesale revenue + that late penalty.
+- The page's step 1 shows the format mix, the orders due this run, the late-penalty pool and
+  every order's format, due day, revenue and value.
 - Cost: every dispatch is a round trip of 2D miles:
 
 ```text
@@ -267,11 +274,12 @@ Each dispatch's cost is rounded half-up to cents once. Plan totals are sums of t
 **2. Loading comparison.**
 
 - What runs: every method loads every truck once from the full shipment, which is 15 runs of
-  `./p3 ptrip --planner-method M`.
-- Problem: maximize the sum of `weight_j * x_j` with the total at most the payload. Each item
-  is one whole order, and its value is its weight in kg.
-- Checks: Python verifies each returned subset (IDs, no repeats, the payload, value = kg). It
-  also checks that 1a, 1b and 1c reach the same load.
+  `./p3 ptrip --method M` (the graded rules).
+- Problem: maximize the sum of `value_j * x_j` with the total `kg_j * x_j` at most the payload.
+  Each item is one whole order; its value is wholesale revenue plus the late penalty avoided.
+- Checks: Python verifies each returned subset (IDs, no repeats, the payload, and that the
+  reported value equals the chosen orders' total). It also checks that 1a, 1b and 1c reach
+  the same load.
 - Display: the page ranks the methods by best load, fewest operations and least memory.
 
 **3. Efficient travel.** Each method plans on its own:

@@ -13,7 +13,7 @@ The page has three views in one shell:
       changes the delivery bill across the saved trip sweep (output/trip_sweep.json), and what
       the exact solver costs in time. Every sentence is built in Python from the numbers.
   Dispatch planner (#planner)  three guided steps backed by wine_dispatch.py: define a
-      shipment, compare how the five methods load one truck by kilograms, then ship every
+      shipment, compare how the five methods load one truck by dollars, then ship every
       order at the lowest modeled dispatch cost each method finds. The page sends inputs to
       /api/planner/* and draws what the backend returns; it computes nothing itself.
   Benchmark cases (#p20-#p28)  the revenue experiment: graded p20-p24 plus biweekly p25-p28: for each wine case
@@ -282,7 +282,7 @@ change the <b>delivery bill</b> at all?</p>
 <div data-for="planner" hidden>
 <h1>Load the <em>wine shipment</em>, then send the trucks.</h1>
 <p class="lede">Generate a shipment of whole wine orders, see how all five project algorithms load one truck
-by <b>kilograms</b>, then ship every order with the mix of trucks that has the lowest <b>modeled dispatch
+by <b>dollars</b> (revenue plus late penalty avoided), then ship every order with the mix of trucks that has the lowest <b>modeled dispatch
 cost</b> each method can find.</p>
 </div>
 <div data-for="bench" hidden>
@@ -323,7 +323,7 @@ which method loads them?</p></div></div>
 <section id="plannerView" role="tabpanel" aria-labelledby="view-planner" hidden>
 <nav class="tabs steps" id="steps" aria-label="Planner steps">
 <button data-step="shipment"><b>1 &middot; Shipment</b><span>Cases, distance and the order pool</span><small id="stepNote-shipment">Start here</small></button>
-<button data-step="loading"><b>2 &middot; Loading comparison</b><span>Five methods load each truck by kg</span><small id="stepNote-loading">Needs a shipment</small></button>
+<button data-step="loading"><b>2 &middot; Loading comparison</b><span>Five methods load each truck by dollars</span><small id="stepNote-loading">Needs a shipment</small></button>
 <button data-step="travel"><b>3 &middot; Efficient travel</b><span>Ship every order at the lowest cost found</span><small id="stepNote-travel">Needs step 2</small></button>
 </nav>
 <div id="plannerAlert"></div>
@@ -908,6 +908,8 @@ const join = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and 
 const methodName = id => (PL.setup ? PL.setup.config.methods.find(m => m.id === id) || {} : {}).name || id;
 const vehicle = key => PL.setup.config.vehicles.find(v => v.key === key);
 const slot = () => PL.scenario ? (PL.slots[PL.scenario.id] = PL.slots[PL.scenario.id] || {}) : null;
+const fmtLabel = key => { const f = (PL.setup?.config?.formats || []).find(x => x.key === key);
+  const t = f ? f.label.split(" (")[0] : key.replace(/_/g, " "); return t.charAt(0).toLowerCase() + t.slice(1); };
 const orderMap = () => Object.fromEntries(PL.scenario.orders.map(o => [o.id, o]));
 
 async function api(path, body){
@@ -995,10 +997,14 @@ function renderSetup(){
   if (!$("inCases").value) $("inCases").value = cfg.defaults.cases;
   if (!$("inMiles").value) $("inMiles").value = cfg.defaults.miles;
   $("inCases").max = lim.max_cases; $("inMiles").max = lim.max_miles;
-  $("shipHelp").innerHTML = `N is 1 to ${fmt(lim.max_cases)} whole cases; ${Math.round(cfg.sparkling_share * 100)}% of them
-    (rounded down) are sparkling at ${cfg.kg_per_case.sparkling} kg a case, the rest still at ${cfg.kg_per_case.still} kg.
-    Orders hold ${cfg.order_cases[0]} to ${cfg.order_cases[1]} cases (seed ${cfg.seed}). D is the one-way distance, up to
-    ${fmt(lim.max_miles)} miles; every dispatch is priced as a round trip.`;
+  const shares = cfg.formats.map(f => ({key:f.key, label:f.label, share:(cfg.format_share || {})[f.key] || 0}))
+    .sort((a, b) => b.share - a.share).slice(0, 3).map(f => `${esc(fmtLabel(f.key))} ${Math.round(f.share * 100)}%`);
+  $("shipHelp").innerHTML = `N is 1 to ${fmt(lim.max_cases)} standard-case equivalents (12 &times; 750 ml);
+    ${Math.round(cfg.sparkling_share * 100)}% of them (rounded down) are sparkling. Orders hold ${cfg.order_cases[0]} to
+    ${cfg.order_cases[1]} case-equivalents (seed ${cfg.seed}), each in one product format drawn from the Montgomery County
+    warehouse sales mix (${shares.join(", ")}, then ${cfg.formats.length - 3} smaller formats); packed kg depends on the format.
+    Each order has a due day; one due within this ${cfg.biweek_days}-day run and left behind costs ${Math.round(cfg.late_rate * 100)}%
+    of its wholesale revenue. D is the one-way distance, up to ${fmt(lim.max_miles)} miles; every dispatch is priced as a round trip.`;
   box.innerHTML = cat.ready ? "" : `<div class="alert info"><h3>Planner setup needed: build the wine catalog</h3>
     <p>The planner draws its orders from the <code>wines</code> table in <code>${esc(cat.path)}</code>, and that file is not
     ready (${esc(cat.message)}). Run this once from the project folder, then reload the page:</p>
@@ -1073,7 +1079,9 @@ function renderShipment(){
       <div class="card"><div class="label">Shipment</div><div class="big">${fmt(sc.cases)} cases</div>
         <div class="note">${plural(sc.order_count, "order")}, scenario <code>${esc(sc.id)}</code></div></div>
       <div class="card g"><div class="label">Order mix</div><div class="big">${fmt(sc.mix.still.cases)} still &middot; ${fmt(sc.mix.sparkling.cases)} sparkling</div>
-        <div class="note">${plural(sc.mix.still.orders, "still order")} at ${cfg.kg_per_case.still} kg a case, ${plural(sc.mix.sparkling.orders, "sparkling order")} at ${cfg.kg_per_case.sparkling} kg</div></div>
+        <div class="note">${Object.entries(sc.formats || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${esc(fmtLabel(k))}`).join(", ")}</div></div>
+      <div class="card"><div class="label">Due this run</div><div class="big">${plural(sc.due_this_run, "order")}</div>
+        <div class="note">${usd(sc.late_pool)} in late penalties if all of them stay behind (${Math.round(sc.late_rate * 100)}% of their revenue)</div></div>
       <div class="card n"><div class="label">Total weight</div><div class="big">${kg(sc.shipment_kg)}</div>
         <div class="note">${fmt(sc.mix.still.kg)} kg still + ${fmt(sc.mix.sparkling.kg)} kg sparkling</div></div>
     </div>
@@ -1084,13 +1092,17 @@ function renderShipment(){
       ${costTable(sc)}
       <p class="foot">Simulation parameters, not quotes: payload, fuel economy, driver pay, speed and per-mile vehicle cost are
       modeled figures (vehicle expense excludes fuel and labor). Each total is rounded to the cent once; the parts are rounded
-      only for display. The planner optimizes payload weight in kg; these costs only enter in step 3.</p>
+      only for display. Step 2 maximizes order value in dollars; these costs enter only in step 3, which packs every order by kg.</p>
     </section>
     <section class="panel"><h2>The order pool</h2>
       <details class="orders"><summary>All ${plural(sc.order_count, "order")} in shipment order</summary>
-      <div class="scroll tall"><table><thead><tr><th>Order</th><th>Wine</th><th>Type</th><th>Cases</th><th>kg</th></tr></thead><tbody>
-      ${sc.orders.map(o => `<tr><td>${esc(o.id)}</td><td>${esc(o.variety)} <span class="muted">#${o.wine_id}</span></td>
-        <td>${o.category}</td><td>${o.cases}</td><td>${fmt(o.kg)}</td></tr>`).join("")}</tbody></table></div></details>
+      <div class="scroll tall"><table><thead><tr><th>Order</th><th>Wine</th><th>Format</th><th>Cases (eq.)</th><th>kg</th>
+        <th>Due day</th><th>Revenue</th><th>Value</th></tr></thead><tbody>
+      ${sc.orders.map(o => `<tr><td>${esc(o.id)}</td><td>${esc(o.variety)} <span class="muted">#${o.wine_id} &middot; ${o.category}</span></td>
+        <td>${o.units} &times; ${esc(fmtLabel(o.format_key))}</td><td>${o.cases}</td><td>${fmt(o.kg)}</td>
+        <td>${o.due_day < sc.biweek_days ? `day ${o.due_day}` : `day ${o.due_day} <span class="muted">(next run)</span>`}</td>
+        <td>${usd(o.revenue)}</td><td>${usd(o.value)}${o.late ? `<span class="sub">incl. ${usd(o.late)} late</span>` : ""}</td></tr>`).join("")}
+      </tbody></table></div></details>
       <p class="foot">Pool <code>${esc(sc.pool_id)}</code> from ${fmt(sc.catalog.wines)} catalog wines (${fmt(sc.catalog.sparkling)} sparkling),
       seed ${sc.seed}. The same N and catalog always give these orders; changing D changes only the costs.</p>
     </section>

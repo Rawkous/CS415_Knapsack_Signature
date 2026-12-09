@@ -380,7 +380,8 @@ class VerdictTests(unittest.TestCase):
             evidence = we.build_evidence([analysed("p90", 7, SkipGreedyTests.ITEMS, 10, 13)], runs=0,
                                          sweep_path=Path(folder) / "none.json")
         self.assertIsNone(evidence["trips"])
-        self.assertEqual(evidence["model"]["order_kg"], [80, 630])
+        low, high = evidence["model"]["order_kg"]
+        self.assertTrue(0 < low < high)   # measured from the generator when a catalog is present
         self.assertIn("--sweep", evidence["sweep_command"])
 
     def test_build_evidence_marks_a_sweep_from_another_catalog(self):
@@ -401,6 +402,14 @@ class VerdictTests(unittest.TestCase):
         self.assertNotIn("__DATA__", page)
         self.assertIn(json.dumps(evidence["verdict"]["headline"]), page)
         self.assertIn('id="verdictView"', page)
+
+
+class OrderWeightTests(unittest.TestCase):
+    def test_measured_range_covers_the_formats(self):
+        with tempfile.TemporaryDirectory() as folder:
+            low, high = we.order_weight_range(fixture_catalog(folder), sizes=(100, 1000))
+        self.assertLess(low, 80)    # a few half-bottles weigh less than five standard cases
+        self.assertGreater(high, low)
 
 
 class SeasonTests(unittest.TestCase):
