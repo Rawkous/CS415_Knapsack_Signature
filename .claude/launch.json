@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "wine-planner",
+      "runtimeExecutable": "C:/msys64/ucrt64/bin/python3.exe",
+      "runtimeArgs": ["signature/wine_web.py", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}

@@ -1,0 +1,1350 @@
+[
+ {
+  "id": "p08",
+  "title": "Largest course case",
+  "n": 24,
+  "capacity": 6404180,
+  "states": 7248974,
+  "table_cells": 160104525,
+  "table_bytes": 640418100,
+  "entry_bytes": 24,
+  "bucket_bytes": 8,
+  "rows": [
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 14497961,
+    "load": 0.5,
+    "comparisons": 2468153,
+    "bytes": 289959064,
+    "pct_table": 45.3
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 14497961,
+    "load": 0.5,
+    "comparisons": 2102141,
+    "bytes": 289959064,
+    "pct_table": 45.3
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 14497961,
+    "load": 0.5,
+    "comparisons": 3614254,
+    "bytes": 289959064,
+    "pct_table": 45.3
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 16777216,
+    "load": 0.43,
+    "comparisons": 1836301,
+    "bytes": 308193104,
+    "pct_table": 48.1
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 16777216,
+    "load": 0.43,
+    "comparisons": 2961999,
+    "bytes": 308193104,
+    "pct_table": 48.1
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 16777216,
+    "load": 0.43,
+    "comparisons": 5879733,
+    "bytes": 308193104,
+    "pct_table": 48.1
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 7248977,
+    "load": 1.0,
+    "comparisons": 5104605,
+    "bytes": 231967192,
+    "pct_table": 36.2
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 7248977,
+    "load": 1.0,
+    "comparisons": 4310398,
+    "bytes": 231967192,
+    "pct_table": 36.2
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 7248977,
+    "load": 1.0,
+    "comparisons": 4857001,
+    "bytes": 231967192,
+    "pct_table": 36.2
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 8388608,
+    "load": 0.86,
+    "comparisons": 3394590,
+    "bytes": 241084240,
+    "pct_table": 37.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 8388608,
+    "load": 0.86,
+    "comparisons": 5259869,
+    "bytes": 241084240,
+    "pct_table": 37.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 8388608,
+    "load": 0.86,
+    "comparisons": 5974843,
+    "bytes": 241084240,
+    "pct_table": 37.6
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 3624493,
+    "load": 2.0,
+    "comparisons": 7576503,
+    "bytes": 202971320,
+    "pct_table": 31.7
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 3624493,
+    "load": 2.0,
+    "comparisons": 7640960,
+    "bytes": 202971320,
+    "pct_table": 31.7
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 3624493,
+    "load": 2.0,
+    "comparisons": 8381531,
+    "bytes": 202971320,
+    "pct_table": 31.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 4194304,
+    "load": 1.73,
+    "comparisons": 6644755,
+    "bytes": 207529808,
+    "pct_table": 32.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 4194304,
+    "load": 1.73,
+    "comparisons": 5556568,
+    "bytes": 207529808,
+    "pct_table": 32.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 4194304,
+    "load": 1.73,
+    "comparisons": 9738654,
+    "bytes": 207529808,
+    "pct_table": 32.4
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 1812263,
+    "load": 4.0,
+    "comparisons": 15803805,
+    "bytes": 188473480,
+    "pct_table": 29.4
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 1812263,
+    "load": 4.0,
+    "comparisons": 15827974,
+    "bytes": 188473480,
+    "pct_table": 29.4
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 1812263,
+    "load": 4.0,
+    "comparisons": 16398218,
+    "bytes": 188473480,
+    "pct_table": 29.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 2097152,
+    "load": 3.46,
+    "comparisons": 13808371,
+    "bytes": 190752592,
+    "pct_table": 29.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 2097152,
+    "load": 3.46,
+    "comparisons": 11257402,
+    "bytes": 190752592,
+    "pct_table": 29.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 2097152,
+    "load": 3.46,
+    "comparisons": 13864116,
+    "bytes": 190752592,
+    "pct_table": 29.8
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 906133,
+    "load": 8.0,
+    "comparisons": 32070446,
+    "bytes": 181224440,
+    "pct_table": 28.3
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 906133,
+    "load": 8.0,
+    "comparisons": 32109480,
+    "bytes": 181224440,
+    "pct_table": 28.3
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 906133,
+    "load": 8.0,
+    "comparisons": 32578524,
+    "bytes": 181224440,
+    "pct_table": 28.3
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 1048576,
+    "load": 6.91,
+    "comparisons": 27686731,
+    "bytes": 182363984,
+    "pct_table": 28.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 1048576,
+    "load": 6.91,
+    "comparisons": 25020587,
+    "bytes": 182363984,
+    "pct_table": 28.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 1048576,
+    "load": 6.91,
+    "comparisons": 28091561,
+    "bytes": 182363984,
+    "pct_table": 28.5
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 453073,
+    "load": 16.0,
+    "comparisons": 65277821,
+    "bytes": 177599960,
+    "pct_table": 27.7
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 453073,
+    "load": 16.0,
+    "comparisons": 65249163,
+    "bytes": 177599960,
+    "pct_table": 27.7
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 453073,
+    "load": 16.0,
+    "comparisons": 65779844,
+    "bytes": 177599960,
+    "pct_table": 27.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 524288,
+    "load": 13.83,
+    "comparisons": 55849423,
+    "bytes": 178169680,
+    "pct_table": 27.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 524288,
+    "load": 13.83,
+    "comparisons": 53272588,
+    "bytes": 178169680,
+    "pct_table": 27.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 524288,
+    "load": 13.83,
+    "comparisons": 56654815,
+    "bytes": 178169680,
+    "pct_table": 27.8
+   }
+  ]
+ },
+ {
+  "id": "p21",
+  "title": "Monday run, 26 ft truck, by weight",
+  "n": 45,
+  "capacity": 4536,
+  "states": 16662,
+  "table_cells": 208702,
+  "table_bytes": 834808,
+  "entry_bytes": 24,
+  "bucket_bytes": 8,
+  "rows": [
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 33329,
+    "load": 0.5,
+    "comparisons": 20088,
+    "bytes": 666520,
+    "pct_table": 79.8
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 33329,
+    "load": 0.5,
+    "comparisons": 16714,
+    "bytes": 666520,
+    "pct_table": 79.8
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 33329,
+    "load": 0.5,
+    "comparisons": 16677,
+    "bytes": 666520,
+    "pct_table": 79.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 32768,
+    "load": 0.51,
+    "comparisons": 20629,
+    "bytes": 662032,
+    "pct_table": 79.3
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 32768,
+    "load": 0.51,
+    "comparisons": 50403,
+    "bytes": 662032,
+    "pct_table": 79.3
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 32768,
+    "load": 0.51,
+    "comparisons": 18291,
+    "bytes": 662032,
+    "pct_table": 79.3
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 16673,
+    "load": 1.0,
+    "comparisons": 20361,
+    "bytes": 533272,
+    "pct_table": 63.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 16673,
+    "load": 1.0,
+    "comparisons": 21733,
+    "bytes": 533272,
+    "pct_table": 63.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 16673,
+    "load": 1.0,
+    "comparisons": 19183,
+    "bytes": 533272,
+    "pct_table": 63.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 16384,
+    "load": 1.02,
+    "comparisons": 32272,
+    "bytes": 530960,
+    "pct_table": 63.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 16384,
+    "load": 1.02,
+    "comparisons": 94252,
+    "bytes": 530960,
+    "pct_table": 63.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 16384,
+    "load": 1.02,
+    "comparisons": 20045,
+    "bytes": 530960,
+    "pct_table": 63.6
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 8353,
+    "load": 1.99,
+    "comparisons": 26532,
+    "bytes": 466712,
+    "pct_table": 55.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 8353,
+    "load": 1.99,
+    "comparisons": 32055,
+    "bytes": 466712,
+    "pct_table": 55.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 8353,
+    "load": 1.99,
+    "comparisons": 32230,
+    "bytes": 466712,
+    "pct_table": 55.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 8192,
+    "load": 2.03,
+    "comparisons": 56548,
+    "bytes": 465424,
+    "pct_table": 55.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 8192,
+    "load": 2.03,
+    "comparisons": 181197,
+    "bytes": 465424,
+    "pct_table": 55.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 8192,
+    "load": 2.03,
+    "comparisons": 30038,
+    "bytes": 465424,
+    "pct_table": 55.8
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 4177,
+    "load": 3.99,
+    "comparisons": 42527,
+    "bytes": 433304,
+    "pct_table": 51.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 4177,
+    "load": 3.99,
+    "comparisons": 49169,
+    "bytes": 433304,
+    "pct_table": 51.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 4177,
+    "load": 3.99,
+    "comparisons": 61222,
+    "bytes": 433304,
+    "pct_table": 51.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 4096,
+    "load": 4.07,
+    "comparisons": 104724,
+    "bytes": 432656,
+    "pct_table": 51.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 4096,
+    "load": 4.07,
+    "comparisons": 212184,
+    "bytes": 432656,
+    "pct_table": 51.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 4096,
+    "load": 4.07,
+    "comparisons": 43587,
+    "bytes": 432656,
+    "pct_table": 51.8
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 2083,
+    "load": 8.0,
+    "comparisons": 77091,
+    "bytes": 416552,
+    "pct_table": 49.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 2083,
+    "load": 8.0,
+    "comparisons": 83850,
+    "bytes": 416552,
+    "pct_table": 49.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 2083,
+    "load": 8.0,
+    "comparisons": 83164,
+    "bytes": 416552,
+    "pct_table": 49.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 2048,
+    "load": 8.14,
+    "comparisons": 205246,
+    "bytes": 416272,
+    "pct_table": 49.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 2048,
+    "load": 8.14,
+    "comparisons": 404925,
+    "bytes": 416272,
+    "pct_table": 49.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 2048,
+    "load": 8.14,
+    "comparisons": 77379,
+    "bytes": 416272,
+    "pct_table": 49.9
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 1049,
+    "load": 15.88,
+    "comparisons": 144673,
+    "bytes": 408280,
+    "pct_table": 48.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 1049,
+    "load": 15.88,
+    "comparisons": 155061,
+    "bytes": 408280,
+    "pct_table": 48.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 1049,
+    "load": 15.88,
+    "comparisons": 158897,
+    "bytes": 408280,
+    "pct_table": 48.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 1024,
+    "load": 16.27,
+    "comparisons": 408956,
+    "bytes": 408080,
+    "pct_table": 48.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 1024,
+    "load": 16.27,
+    "comparisons": 798158,
+    "bytes": 408080,
+    "pct_table": 48.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 1024,
+    "load": 16.27,
+    "comparisons": 148455,
+    "bytes": 408080,
+    "pct_table": 48.9
+   }
+  ]
+ },
+ {
+  "id": "p22",
+  "title": "Busy week, 26 ft truck, by weight",
+  "n": 120,
+  "capacity": 4536,
+  "states": 56371,
+  "table_cells": 548977,
+  "table_bytes": 2195908,
+  "entry_bytes": 24,
+  "bucket_bytes": 8,
+  "rows": [
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 112757,
+    "load": 0.5,
+    "comparisons": 58611,
+    "bytes": 2254960,
+    "pct_table": 102.7
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 112757,
+    "load": 0.5,
+    "comparisons": 65804,
+    "bytes": 2254960,
+    "pct_table": 102.7
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 112757,
+    "load": 0.5,
+    "comparisons": 76508,
+    "bytes": 2254960,
+    "pct_table": 102.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 131072,
+    "load": 0.43,
+    "comparisons": 74643,
+    "bytes": 2401480,
+    "pct_table": 109.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 131072,
+    "load": 0.43,
+    "comparisons": 178020,
+    "bytes": 2401480,
+    "pct_table": 109.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 131072,
+    "load": 0.43,
+    "comparisons": 57418,
+    "bytes": 2401480,
+    "pct_table": 109.4
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 56377,
+    "load": 1.0,
+    "comparisons": 66395,
+    "bytes": 1803920,
+    "pct_table": 82.1
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 56377,
+    "load": 1.0,
+    "comparisons": 75724,
+    "bytes": 1803920,
+    "pct_table": 82.1
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 56377,
+    "load": 1.0,
+    "comparisons": 70522,
+    "bytes": 1803920,
+    "pct_table": 82.1
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 65536,
+    "load": 0.86,
+    "comparisons": 123132,
+    "bytes": 1877192,
+    "pct_table": 85.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 65536,
+    "load": 0.86,
+    "comparisons": 329842,
+    "bytes": 1877192,
+    "pct_table": 85.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 65536,
+    "load": 0.86,
+    "comparisons": 65926,
+    "bytes": 1877192,
+    "pct_table": 85.5
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 28201,
+    "load": 2.0,
+    "comparisons": 89389,
+    "bytes": 1578512,
+    "pct_table": 71.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 28201,
+    "load": 2.0,
+    "comparisons": 120393,
+    "bytes": 1578512,
+    "pct_table": 71.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 28201,
+    "load": 2.0,
+    "comparisons": 91864,
+    "bytes": 1578512,
+    "pct_table": 71.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 32768,
+    "load": 1.72,
+    "comparisons": 201839,
+    "bytes": 1615048,
+    "pct_table": 73.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 32768,
+    "load": 1.72,
+    "comparisons": 633917,
+    "bytes": 1615048,
+    "pct_table": 73.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 32768,
+    "load": 1.72,
+    "comparisons": 88009,
+    "bytes": 1615048,
+    "pct_table": 73.5
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 14107,
+    "load": 4.0,
+    "comparisons": 163781,
+    "bytes": 1465760,
+    "pct_table": 66.7
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 14107,
+    "load": 4.0,
+    "comparisons": 143793,
+    "bytes": 1465760,
+    "pct_table": 66.7
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 14107,
+    "load": 4.0,
+    "comparisons": 152240,
+    "bytes": 1465760,
+    "pct_table": 66.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 16384,
+    "load": 3.44,
+    "comparisons": 368549,
+    "bytes": 1483976,
+    "pct_table": 67.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 16384,
+    "load": 3.44,
+    "comparisons": 1241826,
+    "bytes": 1483976,
+    "pct_table": 67.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 16384,
+    "load": 3.44,
+    "comparisons": 137130,
+    "bytes": 1483976,
+    "pct_table": 67.6
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 7057,
+    "load": 7.99,
+    "comparisons": 257590,
+    "bytes": 1409360,
+    "pct_table": 64.2
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 7057,
+    "load": 7.99,
+    "comparisons": 259441,
+    "bytes": 1409360,
+    "pct_table": 64.2
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 7057,
+    "load": 7.99,
+    "comparisons": 260624,
+    "bytes": 1409360,
+    "pct_table": 64.2
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 8192,
+    "load": 6.88,
+    "comparisons": 703289,
+    "bytes": 1418440,
+    "pct_table": 64.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 8192,
+    "load": 6.88,
+    "comparisons": 2456453,
+    "bytes": 1418440,
+    "pct_table": 64.6
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 8192,
+    "load": 6.88,
+    "comparisons": 233161,
+    "bytes": 1418440,
+    "pct_table": 64.6
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 3527,
+    "load": 15.98,
+    "comparisons": 489201,
+    "bytes": 1381120,
+    "pct_table": 62.9
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 3527,
+    "load": 15.98,
+    "comparisons": 491583,
+    "bytes": 1381120,
+    "pct_table": 62.9
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 3527,
+    "load": 15.98,
+    "comparisons": 493917,
+    "bytes": 1381120,
+    "pct_table": 62.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 4096,
+    "load": 13.76,
+    "comparisons": 1381455,
+    "bytes": 1385672,
+    "pct_table": 63.1
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 4096,
+    "load": 13.76,
+    "comparisons": 2909059,
+    "bytes": 1385672,
+    "pct_table": 63.1
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 4096,
+    "load": 13.76,
+    "comparisons": 428588,
+    "bytes": 1385672,
+    "pct_table": 63.1
+   }
+  ]
+ },
+ {
+  "id": "p23",
+  "title": "Busy week, CDL truck, by weight",
+  "n": 200,
+  "capacity": 7711,
+  "states": 568572,
+  "table_cells": 1550112,
+  "table_bytes": 6200448,
+  "entry_bytes": 24,
+  "bucket_bytes": 8,
+  "rows": [
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 1137161,
+    "load": 0.5,
+    "comparisons": 558154,
+    "bytes": 22743016,
+    "pct_table": 366.8
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 1137161,
+    "load": 0.5,
+    "comparisons": 574120,
+    "bytes": 22743016,
+    "pct_table": 366.8
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 1137161,
+    "load": 0.5,
+    "comparisons": 824759,
+    "bytes": 22743016,
+    "pct_table": 366.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 1048576,
+    "load": 0.54,
+    "comparisons": 585649,
+    "bytes": 22034336,
+    "pct_table": 355.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 1048576,
+    "load": 0.54,
+    "comparisons": 602510,
+    "bytes": 22034336,
+    "pct_table": 355.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 1048576,
+    "load": 0.54,
+    "comparisons": 627490,
+    "bytes": 22034336,
+    "pct_table": 355.4
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 568577,
+    "load": 1.0,
+    "comparisons": 653549,
+    "bytes": 18194344,
+    "pct_table": 293.4
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 568577,
+    "load": 1.0,
+    "comparisons": 721908,
+    "bytes": 18194344,
+    "pct_table": 293.4
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 568577,
+    "load": 1.0,
+    "comparisons": 842390,
+    "bytes": 18194344,
+    "pct_table": 293.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 524288,
+    "load": 1.08,
+    "comparisons": 723962,
+    "bytes": 17840032,
+    "pct_table": 287.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 524288,
+    "load": 1.08,
+    "comparisons": 855920,
+    "bytes": 17840032,
+    "pct_table": 287.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 524288,
+    "load": 1.08,
+    "comparisons": 807976,
+    "bytes": 17840032,
+    "pct_table": 287.7
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 284293,
+    "load": 2.0,
+    "comparisons": 907561,
+    "bytes": 15920072,
+    "pct_table": 256.8
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 284293,
+    "load": 2.0,
+    "comparisons": 963586,
+    "bytes": 15920072,
+    "pct_table": 256.8
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 284293,
+    "load": 2.0,
+    "comparisons": 1156971,
+    "bytes": 15920072,
+    "pct_table": 256.8
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 262144,
+    "load": 2.17,
+    "comparisons": 948441,
+    "bytes": 15742880,
+    "pct_table": 253.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 262144,
+    "load": 2.17,
+    "comparisons": 1374910,
+    "bytes": 15742880,
+    "pct_table": 253.9
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 262144,
+    "load": 2.17,
+    "comparisons": 1256555,
+    "bytes": 15742880,
+    "pct_table": 253.9
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 142151,
+    "load": 4.0,
+    "comparisons": 1480857,
+    "bytes": 14782936,
+    "pct_table": 238.4
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 142151,
+    "load": 4.0,
+    "comparisons": 1474795,
+    "bytes": 14782936,
+    "pct_table": 238.4
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 142151,
+    "load": 4.0,
+    "comparisons": 1559547,
+    "bytes": 14782936,
+    "pct_table": 238.4
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 131072,
+    "load": 4.34,
+    "comparisons": 1596016,
+    "bytes": 14694304,
+    "pct_table": 237.0
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 131072,
+    "load": 4.34,
+    "comparisons": 2461690,
+    "bytes": 14694304,
+    "pct_table": 237.0
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 131072,
+    "load": 4.34,
+    "comparisons": 1583004,
+    "bytes": 14694304,
+    "pct_table": 237.0
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 71081,
+    "load": 8.0,
+    "comparisons": 2579923,
+    "bytes": 14214376,
+    "pct_table": 229.2
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 71081,
+    "load": 8.0,
+    "comparisons": 2587800,
+    "bytes": 14214376,
+    "pct_table": 229.2
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 71081,
+    "load": 8.0,
+    "comparisons": 2665518,
+    "bytes": 14214376,
+    "pct_table": 229.2
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 65536,
+    "load": 8.68,
+    "comparisons": 2889230,
+    "bytes": 14170016,
+    "pct_table": 228.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 65536,
+    "load": 8.68,
+    "comparisons": 4642653,
+    "bytes": 14170016,
+    "pct_table": 228.5
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 65536,
+    "load": 8.68,
+    "comparisons": 2806368,
+    "bytes": 14170016,
+    "pct_table": 228.5
+   },
+   {
+    "kind": "prime",
+    "hash": "vanilla",
+    "k": 35537,
+    "load": 16.0,
+    "comparisons": 4891339,
+    "bytes": 13930024,
+    "pct_table": 224.7
+   },
+   {
+    "kind": "prime",
+    "hash": "bit-concat",
+    "k": 35537,
+    "load": 16.0,
+    "comparisons": 4878108,
+    "bytes": 13930024,
+    "pct_table": 224.7
+   },
+   {
+    "kind": "prime",
+    "hash": "project",
+    "k": 35537,
+    "load": 16.0,
+    "comparisons": 4929912,
+    "bytes": 13930024,
+    "pct_table": 224.7
+   },
+   {
+    "kind": "pow2",
+    "hash": "vanilla",
+    "k": 32768,
+    "load": 17.35,
+    "comparisons": 5283848,
+    "bytes": 13907872,
+    "pct_table": 224.3
+   },
+   {
+    "kind": "pow2",
+    "hash": "bit-concat",
+    "k": 32768,
+    "load": 17.35,
+    "comparisons": 9018363,
+    "bytes": 13907872,
+    "pct_table": 224.3
+   },
+   {
+    "kind": "pow2",
+    "hash": "project",
+    "k": 32768,
+    "load": 17.35,
+    "comparisons": 5263614,
+    "bytes": 13907872,
+    "pct_table": 224.3
+   }
+  ]
+ }
+]
