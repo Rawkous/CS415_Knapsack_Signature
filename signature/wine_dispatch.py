@@ -1074,9 +1074,9 @@ def load_patterns(results):
 
 RANKING = ("Lowest delivery cost first (the modeled cost of every dispatch). Among plans that cost the "
            "same, the one that packs its trucks fullest ranks higher (the heaviest first truck, then second, "
-           "and so on). Then the fewest solver basic operations spent loading the plan's trucks, then the "
-           "fewest table cells those calls filled. Each method counts its own kind of step, so the "
-           "operation tie-break compares counters with different units.")
+           "and so on). Then the fewest table cells the calls that loaded the plan's trucks filled, then task "
+           "order. Basic operations are shown but never used to rank: each method counts its own kind of "
+           "step (OPS_UNITS), so one method's count cannot be compared with another's.")
 
 
 def fill_key(result):
@@ -1085,9 +1085,11 @@ def fill_key(result):
 
 
 def rank_key(result):
-    """Best first: expense, then the fullest loads, then the plan's basic operations and table cells, then task order."""
-    a = result["accounting"]
-    return (result["plan"]["cost_cents"], fill_key(result), a["solver_ops_plan"], a["cells_plan"],
+    """Best first: expense, then the fullest loads, then the plan's table cells, then task order.
+
+    Basic operations stay out: 1b counts states computed, 1c hash-chain key comparisons, and so on.
+    """
+    return (result["plan"]["cost_cents"], fill_key(result), result["accounting"]["cells_plan"] or 0,
             cfg.METHODS.index(result["method"]))
 
 
@@ -1127,10 +1129,12 @@ def best_method(scenario, ranked):
         why = f"It ties {others} for the lowest delivery cost, {dollars(cost)}"
         if emptier:
             why += f", packs its trucks fuller than {', '.join(emptier)}"
-        why += (f", and of the plans with the same loads it uses the fewest solver operations to load the "
-                f"trucks ({a['solver_ops_plan']:,} by its own counter)" if len(emptier) < len(tied) else
-                f", and loads the trucks with {a['solver_ops_plan']:,} solver operations by its own counter")
-        why += (" and no DP table." if not a["cells_plan"] else f" and {a['cells_plan']:,} table cells.")
+        if len(emptier) < len(tied):
+            why += (", and of the plans with the same loads it fills the fewest table cells"
+                    + (" (none: it needs no DP table)" if not a["cells_plan"] else f" ({a['cells_plan']:,})")
+                    + ", earliest in task order on a tie.")
+        else:
+            why += "."
     elif len(ranked) > 1:
         gap = ranked[1]["plan"]["cost_cents"] - cost
         why = (f"It has the lowest delivery cost, {dollars(cost)}: {dollars(gap)} less than "

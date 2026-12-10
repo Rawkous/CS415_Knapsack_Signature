@@ -1,0 +1,24 @@
+File containing the capacity, weights, and values are: p04_c.txt, p04_w.txt, and p04_v.txt
+
+Knapsack capacity = 50. Total number of items = 7
+
+(1a) Traditional Dynamic Programming Optimal value: 107
+(1a) Traditional Dynamic Programming Optimal subset: {1, 4}
+(1a) Traditional Dynamic Programming Total Basic Ops: 357
+
+(1b) Memory-function Dynamic Programming Optimal value: 107
+(1b) Memory-function Dynamic Programming Optimal subset: {1, 4}
+(1b) Memory-function Dynamic Programming Total Basic Ops: 103
+
+(1c) Space-efficient Dynamic Programming Optimal value: 107
+(1c) Space-efficient Dynamic Programming Optimal subset: {1, 4}
+(1c) Space-efficient Dynamic Programming Total Basic Ops: 29
+(1c) Space-efficient Dynamic Programming Space Taken: 96
+
+(2a) Greedy Approach Optimal value: 90
+(2a) Greedy Approach Optimal subset: {1, 2}
+(2a) Greedy Approach Total Basic Ops: 19
+
+(2b) Heap-based Greedy Approach Optimal value: 90
+(2b) Heap-based Greedy Approach Optimal subset: {1, 2}
+(2b) Heap-based Greedy Approach Total Basic Ops: 25

@@ -15,8 +15,7 @@ public:
 private:
     void mergeSort(std::vector<HeapItem>& items);
     void merge(const std::vector<HeapItem>& left,
-               const std::vector<HeapItem>& right,
-               std::vector<HeapItem>& items);
+        const std::vector<HeapItem>& right, std::vector<HeapItem>& items);
     bool lessThan(const HeapItem& a, const HeapItem& b);
 
     std::size_t operationCount = 0;

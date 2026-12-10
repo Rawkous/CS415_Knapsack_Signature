@@ -145,23 +145,6 @@ class DataSource(ABC):
         return [self.load(scenario) for scenario in SCENARIOS]
 
 
-def biweek_file_cases(directory=DATA_DIR):
-    """p25–p28 when wine_biweekly.py has exported them into data/."""
-    try:
-        from wine_biweekly import BIWEEK_SCENARIOS
-    except ImportError:
-        return []
-    source = FileSource(directory)
-    cases = []
-    for num, title, _grp, _n, unit, _capacity, _truck, _fill in BIWEEK_SCENARIOS:
-        prefix = f"p{num:02d}"
-        try:
-            cases.append(source.read(prefix, title, unit))
-        except SourceUnavailable:
-            pass
-    return cases
-
-
 class FileSource(DataSource):
     """The pNN_c.txt, pNN_w.txt and pNN_v.txt files: exactly what ./p3 reads when graded.
 
@@ -202,10 +185,6 @@ class FileSource(DataSource):
         return Case(case.prefix, case.title, case.unit, case.capacity, case.weights, case.values,
                     origin=f"{case.origin}, order labels from {self.labels.label}",
                     details=labelled.details)
-
-    def cases(self):
-        """Graded p20–p24, then the biweekly p25–p28 files when present."""
-        return [self.load(scenario) for scenario in SCENARIOS] + biweek_file_cases(self.directory)
 
 
 class SqliteSource(DataSource):

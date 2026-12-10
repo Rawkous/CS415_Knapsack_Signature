@@ -7,14 +7,12 @@
 
 using namespace std;
 
-// Universal table for MFKnapsack. F[i][j] is the maximum value of a
-// feasible subset of the first i items with capacity j.
+
 using Table = vector<vector<int>>;
 
-// If F(i, j) differs from F(i - 1, j), then item i is in the optimal subset.
 static void MFBacktrack(const KnapsackInput& input, int i, int j,
-                        const Table& table, vector<int>& subset,
-                        size_t& basicOps) {
+    const Table& table, vector<int>& subset, size_t& basicOps) {
+
     if (i == 0 || j == 0) {
         return;
     }
@@ -52,10 +50,7 @@ Result traditionalDynamicProgramming(const KnapsackInput& input) {
     return result;
 }
 
-/*
-Knapsack helper function
-F represents the table of values for the knapsack problem, where F[i][j] is the maximum value.
-*/
+
 static int MFKnapsackHelper(const KnapsackInput& input, int i, int j,
                             Table& table, size_t& basicOps) {
     if (table[i][j] < 0) {
@@ -74,22 +69,7 @@ static int MFKnapsackHelper(const KnapsackInput& input, int i, int j,
     return table[i][j];
 }
 
-/*
-The MFKnapsack(i, j), called initially as MFKnapsack(n, W).
-Input: A nonnegative integer i indicating the number of the first items being considered and a  nonnegative integer j indicating the knapsack capacity
-Output: The value of an optimal feasible subset of the first i items
-Note: We will be using global variable input arrays Weights[1..n], Values[1..n],
-and table F[0..n, 0..W] whose entries are initialized with -1s except for row 0 and column 0 initialized with 0s.
-if F[i, j] < 0
-    if j < Weights[i]
-        value <- MFKnapsack(i - 1, j)
-    else
-        value <- max(MFKnapsack(i - 1, j),
-            Values[i] + MFKnapsack(i - 1, j - Weights[i]))
-       F[i, j] <- value
-return F[i, j]
 
-*/
 Result MFKnapsack(const KnapsackInput& input) {
     const int n = input.n();
     const int W = input.W();
@@ -152,14 +132,12 @@ Result hashedMemoryFunctionDynamicProgramming(
         }
     }
     std::reverse(result.subset.begin(), result.subset.end());
-    // Includes chain lookups during both the solve and subset recovery.
     result.basicOps = memo.comparisons();
     result.spaceTaken = memo.entryCount();
     return result;
 }
 
 Result hashedMemoryFunctionDynamicProgramming(const KnapsackInput& input) {
-    // The tested limit for p08 is about 2.6% of its n * W states.
     const long long maxBuckets = 4000037;
     const long long states = 1LL * input.n() * input.W();
     const int k = static_cast<int>(std::min(states, maxBuckets));

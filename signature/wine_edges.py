@@ -239,6 +239,7 @@ class EdgeCache:
         self.path, self.solve, self.limits, self.settings = Path(path), solve, limits, settings
         self.lock = threading.Lock()
         self.pending = {}
+        self.buttons = {}
 
     def _read(self):
         try:
@@ -296,6 +297,25 @@ class EdgeCache:
             return {}
         saved = self._read()
         return saved.get("scans", {}) if saved.get("fingerprint") == fingerprint(wines, self.settings) else {}
+
+    def presets(self, miles=cfg.DEFAULT_MILES):
+        """The edge-case buttons from the saved scans, each distance pair narrowed to the whole miles where
+        its outcome flips (see narrow_distance). Worked out once per catalog and set of saved scans."""
+        scans = self.saved()
+        try:
+            wines = self.catalog.wines()
+        except CatalogUnavailable:
+            return presets(scans, miles)
+        key = (fingerprint(wines, self.settings), str(miles), tuple(sorted(scans)))
+        with self.lock:
+            if key in self.buttons:
+                return self.buttons[key]
+        found = presets(scans, miles)
+        found["distance"] = narrow_distance(
+            found["distance"], lambda cases, at: outcome_at(cases, at, wines, self.solve, self.limits))
+        with self.lock:
+            self.buttons[key] = found
+        return found
 
 
 # ------------------------------------------------------------------ quick-input presets
@@ -394,6 +414,62 @@ def presets(scans, miles=cfg.DEFAULT_MILES, limit=PRESET_LIMIT):
                     pairs.add(r["pair"])
     return {"fill": fill,
             "distance": [{"cases": r["cases"], "options": r["options"]} for r in distance]}
+
+
+def outcome_at(cases, miles, wines, solve=run_method, limits=cfg.LIMITS):
+    """What a distance button shows for N cases at D miles: greedy's extra cost over DP, as button text,
+    and a signature that changes when the cost gap appears or vanishes or either side's trucks change."""
+    travel = wd.travel_planner(wd.build_scenario(cases, str(miles), wines), solve, limits)
+    by = {r["method"]: r for r in travel["methods"] if r.get("plan")}
+    exact = [by[m]["plan"]["cost_cents"] for m in by if m in cfg.EXACT_METHODS]
+    greedy = [by[m]["plan"]["cost_cents"] for m in by if m not in cfg.EXACT_METHODS]
+    e, g = by.get(cfg.EDGE_SCAN["exact"]), by.get(cfg.EDGE_SCAN["greedy"])
+    if not exact or not greedy or not e or not g:
+        return None
+    gap = min(greedy) - min(exact)
+    ec, gc = e["plan"]["counts"], g["plan"]["counts"]
+    if gap > 0:
+        kind, vehicle, replaced = mix_change(ec, gc)
+        extra = vehicle and {"kind": kind, "vehicle": vehicle, "short": cfg.VEHICLE[vehicle].short,
+                             "replaced": replaced and {"short": cfg.VEHICLE[replaced].short}}
+        text = f"greedy {preset_words(extra)}, +{wd.dollars(gap)}"
+    else:
+        text = "same cost"
+    return {"text": text, "sig": (gap > 0, tuple(sorted(gc.items())), tuple(sorted(ec.items())))}
+
+
+def narrow_distance(groups, outcome):
+    """Move each distance pair to the two neighboring whole miles where its outcome flips.
+
+    The saved scans only cover a few distances (1, 10, 100, 1,000 mi), so a pair such as 10 mi (greedy
+    +$24.56) and 100 mi (same cost) brackets the change without locating it. A bisection over whole miles
+    finds the last mile with the near outcome and the first mile with another. A pair is left as it was
+    when either end is not a whole number, a plan fails, or its two ends now agree.
+    """
+    narrowed = []
+    for group in groups:
+        try:
+            near, far = (float(o["miles"]) for o in group["options"])
+            if near != int(near) or far != int(far) or far - near < 2:
+                raise ValueError
+            seen = {}
+            look = lambda at: seen.setdefault(at, outcome(group["cases"], at))  # noqa: E731
+            lo, hi = int(near), int(far)
+            start, end = look(lo), look(hi)
+            if not start or not end or start["sig"] == end["sig"]:
+                raise ValueError
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                at_mid = look(mid)
+                if not at_mid:
+                    raise ValueError
+                lo, hi = (mid, hi) if at_mid["sig"] == start["sig"] else (lo, mid)
+            group = {**group, "options": [{"miles": str(lo), "text": look(lo)["text"]},
+                                          {"miles": str(hi), "text": look(hi)["text"]}]}
+        except (ValueError, wd.PlannerError, wd.SolverError):
+            pass
+        narrowed.append(group)
+    return narrowed
 
 
 def change_words(extra):

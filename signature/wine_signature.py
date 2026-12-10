@@ -306,39 +306,13 @@ def analyse(case, sweep=None, results=None):
     }
 
 
-def light_sweep(case, results):
-    """A one-row stand-in for ./p3 --sweep, used for the biweekly cases to keep startup short."""
-    n, W = case.n, case.capacity
-    cells = (n + 1) * (W + 1)
-    states = results["1c"]["space"] or cells
-    entry_b, bucket_b, cell_b = 24, 8, 4
-    k = max(1, states)
-    bytes_ = states * entry_b + k * bucket_b
-    return {
-        "id": case.prefix, "title": case.title, "n": n, "capacity": W, "light": True,
-        "states": states, "table_cells": cells, "table_bytes": cells * cell_b,
-        "entry_bytes": entry_b, "bucket_bytes": bucket_b,
-        "rows": [{"kind": "prime", "hash": "vanilla", "k": k, "load": 1.0,
-                  "comparisons": results["1c"]["ops"], "bytes": bytes_,
-                  "pct_table": percent(bytes_, max(1, cells * cell_b), 2)}],
-    }
-
-
 def analyse_all(source=None, cases=None):
-    """Every case analysed; the 1c sweeps run in the background while ./p3 solves each case.
-
-    Full ./p3 --sweep stays on the graded p20–p24 cases. Biweekly p25–p28 get a light
-    stand-in built from the graded 1c run so the page still has memory figures.
-    """
+    """Every case analysed; the 1c sweeps run in the background while ./p3 solves each case."""
     cases = list(cases if cases is not None else load_cases(source))
-    graded = [c for c in cases if int(c.prefix[1:]) <= 24]
     with ThreadPoolExecutor(max_workers=1) as pool:
-        sweeping = pool.submit(sweep_cases, graded)
+        sweeping = pool.submit(sweep_cases, cases)
         runs = [(case, run_p3(case)) for case in cases]
         sweeps = sweeping.result()
-    for case, run in runs:
-        if case.prefix not in sweeps:
-            sweeps[case.prefix] = light_sweep(case, run)
     return [analyse(case, sweeps[case.prefix], run) for case, run in runs], sweeps
 
 

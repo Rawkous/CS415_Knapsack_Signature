@@ -9,7 +9,7 @@ The page has two steps:
 
   1. Shipment       choose the number of cases N and the one-way distance D, or fill them in from an
                     edge-case button: sizes where greedy needs another truck, and sizes whose outcome
-                    changes with the distance (read from the saved edge scans, wine_edges.presets).
+                    changes with the distance (from the saved edge scans, narrowed to the miles where the outcome flips: EdgeCache.presets).
   2. Dispatch plan  all five project algorithms plan the delivery (wine_dispatch.py). The page leads
                     with the best dispatch: one panel when DP and greedy load the trucks the same, or
                     two when they differ (the fullest fill, and the greedy plan with the fewest
@@ -25,13 +25,14 @@ next free port is used.
 import errno
 import json
 import sys
+import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import wine_dispatch_config as cfg
 from wine_dispatch import PlannerError, PlannerService, dollars, mix_words
-from wine_edges import EdgeCache, presets
+from wine_edges import EdgeCache
 
 HOST, PORT = "127.0.0.1", 8000
 PORT_TRIES = 20  # ports tried after PORT when it is busy
@@ -143,6 +144,8 @@ border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .algo .name{font:600 clamp(19px,2.2vw,23px)/1.2 var(--serif)}
 .algo .stat{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .algo .stat b{color:var(--ink);font-weight:600}
+.algo .unit{flex-basis:100%;font-size:12px;color:var(--muted)}
+td .unit{display:block;font-size:11.5px;color:var(--muted);white-space:normal}
 /* Small trucks: one per dispatch, drawn to their own size class; blocks are cargo groups. */
 .fleet{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end}
 .best .fleet{margin:0 0 10px}
@@ -208,7 +211,7 @@ const cents = c => c == null ? "n/a" : (c < 0 ? "&minus;" : "") + "$" + (Math.ab
 const kg = x => fmt(x) + " kg";
 const plural = (n, w, many) => `${fmt(n)} ${n === 1 ? w : (many || w + "s")}`;
 const ORDER = ["semi", "large", "small", "van"];
-const S = {setup:null, step:"shipment", plan:null, busy:false, seq:0, sort:{dp:"ops", greedy:"ops"}};
+const S = {setup:null, step:"shipment", plan:null, busy:false, seq:0, sort:{dp:"order", greedy:"order"}};
 const vehicle = key => S.setup.config.vehicles.find(v => v.key === key);
 const vehWord = (key, n) => { const w = vehicle(key).short.toLowerCase(); return n === 1 ? w : w + (w.endsWith("x") ? "es" : "s"); };
 const mixText = c => ORDER.filter(k => c[k]).map(k => `${c[k]} ${vehWord(k, c[k])}`).join(" + ") || "no vehicle";
@@ -392,11 +395,9 @@ function orderInfo(sc){
 const loadsOf = r => r.plan.trips.map(t => `${t.vehicle}:${t.kg}`).join("|");
 
 // Which plans head the page. `ranked` is the planner's order: lowest cost, then fullest trucks, then the
-// fewest operations and table cells spent loading them, so its first entry is the best fill.
+// fewest table cells, then task order. Op counts never decide: each method counts a different kind of step.
 function bestPicks(ranked){
-  const full = ranked[0], dp = ranked.find(r => !greedy(r.method));
-  const lean = ranked.filter(r => greedy(r.method)).sort((a, b) => a.plan.cost_cents - b.plan.cost_cents
-    || opsOf(a) - opsOf(b) || cellsOf(a) - cellsOf(b) || a.rank - b.rank)[0];
+  const full = ranked[0], dp = ranked.find(r => !greedy(r.method)), lean = ranked.find(r => greedy(r.method));
   if (!dp || !lean) return [["Best dispatch", full]];
   if (loadsOf(dp) === loadsOf(lean)) return [["Best dispatch: DP and greedy optimal", full]];
   if (greedy(full.method)) return [["Best dispatch", full]];   // greedy packs fuller and with fewer operations
@@ -409,7 +410,8 @@ function bestPanel(title, r, sc, info, low){
     <td>${pctText(t.kg, t.payload_kg)}</td><td>${fmt(t.kg)} / ${fmt(t.payload_kg)}</td><td>${cents(t.cost_cents)}</td></tr>`).join("");
   return `<section class="panel best${greedy(r.method) ? " g" : ""}"><h2>${esc(title)}</h2>
     <div class="algo"><span class="name"><i class="dot${greedy(r.method) ? " g" : ""}"></i>${r.method} ${esc(r.name)}</span>
-      <span class="stat"><b>${fmt(opsOf(r))}</b> ops</span><span class="stat"><b>${fmt(cellsOf(r))}</b> table cells</span></div>
+      <span class="stat"><b>${fmt(opsOf(r))}</b> ops</span><span class="stat"><b>${fmt(cellsOf(r))}</b> table cells</span>
+      <span class="unit">Ops counted as ${esc(r.ops_unit)}</span></div>
     <div class="fleet">${truckRow(p.trips, info)}</div>
     <div class="scroll"><table><thead><tr><th class="l">Truck</th><th>Cases</th><th>Fill</th><th>Payload, kg</th>
       <th>Round-trip cost @ ${fmt(+sc.miles)} mi</th></tr></thead><tbody>${rows}</tbody>
@@ -420,18 +422,20 @@ function bestPanel(title, r, sc, info, low){
 }
 
 function resultTable(fam, title, T, sc, info, low, featured){
-  const key = S.sort[fam], other = key === "ops" ? "cells" : "ops";
-  const val = {ops: r => r.plan ? opsOf(r) : Infinity, cells: r => r.plan ? cellsOf(r) : Infinity};
+  // Task order by default; the ops and cells headings sort for reading, the Algorithm heading restores it.
+  const key = S.sort[fam];
+  const val = {order: () => 0, ops: r => r.plan ? opsOf(r) : Infinity, cells: r => r.plan ? cellsOf(r) : Infinity};
   const rows = T.methods.filter(r => greedy(r.method) === (fam === "greedy"))
-    .sort((a, b) => val[key](a) - val[key](b) || val[other](a) - val[other](b) || (a.method < b.method ? -1 : 1));
+    .sort((a, b) => val[key](a) - val[key](b) || (a.method < b.method ? -1 : 1));
   const th = (k, text) => `<th aria-sort="${key === k ? "ascending" : "none"}"><button type="button" class="sort"
     data-sort="${fam}:${k}">${text}</button>${key === k ? " &#9650;" : ""}</th>`;
   const name = r => `<td class="l"><i class="dot${greedy(r.method) ? " g" : ""}"></i>${r.method} ${esc(r.name)}</td>`;
-  return `<h3>${title}</h3><div class="scroll"><table><thead><tr><th class="l">Algorithm</th><th class="l">Trucks</th>
+  return `<h3>${title}</h3><div class="scroll"><table><thead><tr><th class="l" aria-sort="${key === "order" ? "ascending" : "none"}"><button
+    type="button" class="sort" data-sort="${fam}:order">Algorithm</button>${key === "order" ? " &#9650;" : ""}</th><th class="l">Trucks</th>
     ${th("ops", "Ops filling the trucks")}${th("cells", "Space used, table cells")}<th>Delivery cost @ ${fmt(+sc.miles)} mi</th></tr></thead><tbody>
     ${rows.map(r => !r.plan ? `<tr>${name(r)}<td class="l" colspan="4">${esc(r.error || r.status_label || "no plan")}</td></tr>`
       : `<tr class="${featured.has(r.method) ? "win" : ""}">${name(r)}<td class="l"><div class="fleet">${truckRow(r.plan.trips, info)}</div></td>
-        <td>${fmt(opsOf(r))}</td><td>${fmt(cellsOf(r))}</td><td>${cents(r.plan.cost_cents)}${r.plan.cost_cents > low
+        <td>${fmt(opsOf(r))}<span class="unit">${esc(r.ops_unit)}</span></td><td>${fmt(cellsOf(r))}</td><td>${cents(r.plan.cost_cents)}${r.plan.cost_cents > low
           ? `<span class="sub">+${cents(r.plan.cost_cents - low)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -525,7 +529,7 @@ def make_handler(page, images, planner, edges=None):
 
     def setup():
         """Catalog status and model configuration, plus the edge-case buttons from the saved scans."""
-        return {**planner.setup(), "presets": presets(edges.saved())}
+        return {**planner.setup(), "presets": edges.presets()}
 
     class Handler(BaseHTTPRequestHandler):
         def send_body(self, status, content_type, body, extra=()):
@@ -593,6 +597,7 @@ def serve():
     planner = PlannerService()
     edges = EdgeCache(catalog=planner.catalog)
     server = bind(make_handler(render, load_images(), planner, edges))
+    threading.Thread(target=edges.presets, daemon=True).start()   # narrow the distance buttons ahead of the first visit
     try:
         catalog = planner.catalog.status()
         if not catalog["ready"]:
@@ -628,7 +633,7 @@ def check():
     source = "from the cache" if edges["cached"] else f"scanned in {edges['seconds']} s"
     print(f"edges at {edges['miles']} mi: {edges['dp_edges']} where exact DP edges out greedy, "
           f"{edges['greedy_edges']} the other way ({source})")
-    buttons = presets(EdgeCache(catalog=planner.catalog).saved())
+    buttons = EdgeCache(catalog=planner.catalog).presets()
     for p in buttons["fill"]:
         print(f"preset, truck filling: {p['cases']:,} cases at {p['miles']} mi: {p['text']}")
     for g in buttons["distance"]:

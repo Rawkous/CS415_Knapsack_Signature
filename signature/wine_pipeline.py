@@ -56,9 +56,6 @@ SCENARIOS = [
     (24, "Bulk restaurant orders, 26 ft truck, by weight", "bulk", 25, "kg", 4536, BULK_ORDERS),
 ]
 
-# Biweekly cases p25-p28 live in wine_biweekly.py (mixed formats + late costs). They are
-# exported to data/ the same way and show up on the web page next to p20-p24.
-
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wines (
     id INTEGER PRIMARY KEY,          -- row index in the source dataset

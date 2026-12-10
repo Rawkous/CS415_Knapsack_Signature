@@ -2,29 +2,13 @@
 
 #include <stdexcept>
 
-/*HeapBottomUP(H[1..n])
-// Constructs a heap from elements of a given array the bottom-up algorithm
-// Input: An array H[1..n] of orderable items
-// Output: A heap H[1..n]
-for i <- [n/2] down to 1 do
-k <- i; v <- H[k]
-heap <- false
-while not heap and 2 * k <= n do
-j <- 2 * k
-if j < n // there are two children
-if H[j] < H[j + 1] j <- j + 1
-if v >= H[j]
-heap <- true
-else H[k] <- H[j]; k <- j
-H[k] <- v  
-*/
+
 bool MaxHeap::lessThan(const HeapItem& a, const HeapItem& b) {
     ++operationCount;
-    // static_cast to long long to avoid integer overflow when multiplying value and weight
     const long long valueA = static_cast<long long>(a.value) * b.weight;
     const long long valueB = static_cast<long long>(b.value) * a.weight;
 
-    // true if the ratio of a is smaller.
+    
     return valueA < valueB;
 }
 
@@ -50,17 +34,14 @@ void MaxHeap::siftDown(std::size_t index) {
 }
 
 void MaxHeap::heapBottomUp() {  
-    // iterate from the last non-leaf node down to the root node
     for (std::size_t i = itemCount / 2; i > 0; --i) {
         siftDown(i);
     }
 }
 
 MaxHeap::MaxHeap(const std::vector<HeapItem>& items) {
-    // Heap is arr of size of items + 1
     heap.resize(items.size() + 1);
     itemCount = items.size();
-    // Copy items to Heap_ starting from index 1
     for (std::size_t i = 1; i <= itemCount; ++i) {
         heap[i] = items[i - 1];
     }
